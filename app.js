@@ -40,6 +40,7 @@ const PTS = {
     prayer: { p: 2, n: 1 },
     azkarS: { p: 3, n: 2 }, azkarM: { p: 3, n: 2 },
     hadith: { p: 2, n: 1 }, wird: { p: 2, n: 1 },
+    rawatib: { p: 2, n: 1 },
     workout: { p: 14, n: 7 }, walkGym: { p: 6, n: 3 }, walkRest: { p: 20, n: 10 },
     cal: { p: 8, n: 4 }, pro: { p: 8, n: 4 }, weight: { p: 4, n: 2 },
     en: { p: 10, n: 5 }, de: { p: 10, n: 5 },
@@ -123,6 +124,7 @@ function scoreDay(log, date) {
     if (L.am) religion += PTS.azkarM.p; else if (ended) pen += PTS.azkarM.n;
     if (L.ha) religion += PTS.hadith.p; else if (ended) pen += PTS.hadith.n;
     if (L.wi) religion += PTS.wird.p; else if (ended) pen += PTS.wird.n;
+    if (L.sr) religion += PTS.rawatib.p; else if (ended) pen += PTS.rawatib.n;
 
     let sports = 0;
     if (gymDay) {
@@ -266,8 +268,9 @@ function renderToday(S) {
         '<div class="chips">' + PRAYERS.map((p, i) => chipHtml('pr' + i, p, !!(L.pr && L.pr[i]))).join('') + '</div>');
     h += '<div class="chips" style="margin-top:10px">' +
         chipHtml('as', 'أذكار الصباح', !!L.as) + chipHtml('am', 'أذكار المساء', !!L.am) +
-        chipHtml('ha', 'حديث اليوم', !!L.ha) + chipHtml('wi', 'الورد', !!L.wi) + '</div>';
-    h += '<div class="caption">أذكار الصباح <bdi>+3</bdi> وخصمها <bdi>2</bdi> · أذكار المساء <bdi>+3</bdi> وخصمها <bdi>2</bdi> · الحديث <bdi>+2</bdi> وخصمه <bdi>1</bdi> · الورد <bdi>+2</bdi> وخصمه <bdi>1</bdi>.</div>';
+        chipHtml('ha', 'حديث اليوم', !!L.ha) + chipHtml('wi', 'الورد', !!L.wi) +
+        chipHtml('sr', 'السنن الرواتب', !!L.sr) + '</div>';
+    h += '<div class="caption">أذكار الصباح <bdi>+3</bdi> وخصمها <bdi>2</bdi> · أذكار المساء <bdi>+3</bdi> وخصمها <bdi>2</bdi> · الحديث <bdi>+2</bdi> وخصمه <bdi>1</bdi> · الورد <bdi>+2</bdi> وخصمه <bdi>1</bdi> · السنن الرواتب <bdi>+2</bdi> وخصمها <bdi>1</bdi> (نقطتان زيادة فوق المية).</div>';
     h += '</div>';
 
     h += '<div class="group"><h2>الجانب الرياضي</h2>';
@@ -448,10 +451,10 @@ function renderProg(S) {
     const lvl = S.lvl;
     let h = '';
 
-    h += '<div class="group"><h2>مستواك</h2>';
-    h += '<div class="score"><div class="score-num" style="color:' + TEAL + '"><bdi>' + lvl.display + '</bdi></div><div class="score-status">المستوى الحالي</div></div>';
-    h += lvlHtml('نحو المستوى ' + (lvl.whole + 1), lvl.into + ' من 10000 نقطة', lvl.pct, TEAL);
-    h += '<div class="caption">مجموع نقاطك من أول يوم بعد الخصومات: <bdi>' + lvl.total + '</bdi> نقطة. كل يوم كامل (100 نقطة) يزوّد مستواك <bdi>0.01</bdi>، والخصومات تنزّله. 100 يوم كامل = مستوى واحد.</div>';
+    h += '<div class="group"><h2>Level</h2>';
+    h += '<div class="score"><div class="score-num" style="color:' + TEAL + '"><bdi>' + lvl.display + '</bdi></div><div class="score-status">Current Level</div></div>';
+    h += lvlHtml('To Level ' + (lvl.whole + 1), lvl.into + ' / 10000 pts', lvl.pct, TEAL);
+    h += '<div class="caption">مجموع نقاطك من أول يوم بعد الخصومات: <bdi>' + lvl.total + '</bdi> نقطة. كل يوم كامل (100 نقطة) يزوّد الـ Level بتاعك <bdi>0.01</bdi>، والخصومات تنزّله. 100 يوم كامل = Level واحد.</div>';
     h += '</div>';
 
     h += '<div class="group"><h2>نقاط آخر 7 أيام</h2>';
@@ -460,7 +463,7 @@ function renderProg(S) {
     h += '<div class="caption">إجمالي الأسبوع بعد الخصومات: <bdi>' + S.week.net + '</bdi> من 700 (مكتسب <bdi>' + S.week.earned + '</bdi> − خصم <bdi>' + S.week.pen + '</bdi>). سلسلة الأيام فوق 80: <bdi>' + S.streak + '</bdi>.</div>';
     h += '</div>';
 
-    h += '<div class="group"><h2>مستوى كل جانب هالأسبوع</h2>';
+    h += '<div class="group"><h2>Areas This Week</h2>';
     const areas = [['religion', 'ديني'], ['sports', 'رياضي'], ['health', 'صحي'], ['culture', 'ثقافي'], ['career', 'وظيفي']];
     for (const [k, label] of areas) {
         const v = S.week.areas[k];
@@ -535,8 +538,8 @@ function rerender() {
     const tb = document.getElementById('tbTodayBar');
     tb.style.width = Math.max(0, Math.min(100, S.todayScore.earned)) + '%';
     tb.style.background = st.color;
-    document.getElementById('tbLevelLabel').textContent = 'المستوى ' + S.lvl.display;
-    document.getElementById('tbLevelVal').textContent = S.lvl.into + ' من 10000 للمستوى ' + (S.lvl.whole + 1);
+    document.getElementById('tbLevelLabel').textContent = 'Level ' + S.lvl.display;
+    document.getElementById('tbLevelVal').textContent = S.lvl.into + ' / 10000 to Level ' + (S.lvl.whole + 1);
     const lb = document.getElementById('tbLevelBar');
     lb.style.width = (S.lvl.pct * 100) + '%';
     lb.style.background = TEAL;
@@ -731,9 +734,9 @@ try {
   const b = w.addText(String(d.today || 0) + " / " + String(d.target || 100));
   b.font = Font.boldSystemFont(26); b.textColor = col;
   w.addSpacer(6);
-  const c = w.addText("المستوى " + d.level);
+  const c = w.addText("Level " + d.level);
   c.font = Font.boldSystemFont(15); c.textColor = teal;
-  const e = w.addText(String(d.into || 0) + " من 10000 للمستوى الجاي");
+  const e = w.addText(String(d.into || 0) + " / 10000 to next Level");
   e.font = Font.regularSystemFont(10); e.textColor = Color.gray();
   w.addSpacer(4);
   const f = w.addText("الأسبوع " + String(d.weekNet || 0) + " / 700");
