@@ -497,7 +497,9 @@ function renderProg(S) {
     } else {
         h += '<div class="caption" id="syncStatus">' + (sync.lastError ? 'خطأ في المزامنة: ' + esc(sync.lastError) : sync.lastSync ? 'المزامنة شغالة.' : 'جاهز للمزامنة.') + '</div>';
         if (sync.rawUrl) {
-            h += '<button type="button" class="btn btn-primary" data-act="copyscript">انسخ سكريبت الويدجت</button>';
+            h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="bars">انسخ سكريبت الشرائط — سمّه Levels Bars</button>';
+            h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="ring">انسخ سكريبت الحلقة — سمّه Levels Ring</button>';
+            h += '<div class="caption">كل زرار بيعمل سكربت مختلف: الأول ويدجت شرائط (Today Progress + Level)، والتاني حلقة Level دائرية. اعمل سكربتين في Scriptable وسمّهم زي المكتوب عشان تحط ويدجت من كل نوع.</div>';
             h += '<div class="caption" id="copyStatus"></div>';
             h += '<div id="scriptBoxWrap"></div>';
         }
@@ -627,7 +629,7 @@ function handleAct(act, id, el) {
         save('lt-sync.v1', sync);
         rerender();
     } else if (act === 'copyscript') {
-        const txt = widgetScriptText();
+        const txt = id === 'ring' ? ringScriptText() : widgetScriptText();
         const showFallback = () => {
             const wrap = document.getElementById('scriptBoxWrap');
             if (wrap) wrap.innerHTML = '<textarea class="input scriptbox" dir="ltr" readonly>' + esc(txt) + '</textarea><div class="caption">حدّد الكود كله وانسخه يدوي.</div>';
@@ -721,63 +723,138 @@ function widgetScriptText() {
     return `// Levels widget — Scriptable
 const URL = "${sync.rawUrl}";
 
-function bar(pct, hex) {
-  const W = 300, H = 14, PAD = 3;
+function bar(pct) {
+  const W = 300, H = 10;
   const ctx = new DrawContext();
   ctx.size = new Size(W, H);
   ctx.opaque = false;
-  ctx.setFillColor(new Color("#e8e3dd"));
+  ctx.setFillColor(new Color("#ffffff", 0.22));
   const bg = new Path();
   bg.addRoundedRect(new Rect(0, 0, W, H), H / 2, H / 2);
   ctx.addPath(bg);
   ctx.fillPath();
   if (pct > 0) {
-    const iw = W - PAD * 2, ih = H - PAD * 2;
-    const fw = Math.max(ih, Math.round(iw * Math.min(1, pct)));
-    ctx.setFillColor(new Color(hex));
+    ctx.setFillColor(new Color("#ffffff"));
     const fg = new Path();
-    fg.addRoundedRect(new Rect(PAD, PAD, fw, ih), ih / 2, ih / 2);
+    fg.addRoundedRect(new Rect(0, 0, Math.max(H, Math.round(W * Math.min(1, pct))), H), H / 2, H / 2);
     ctx.addPath(fg);
     ctx.fillPath();
   }
   return ctx.getImage();
 }
 
+function addItem(w, iconName, numberText, labelText, pct) {
+  const top = w.addStack();
+  top.layoutHorizontally();
+  top.centerAlignContent();
+  try {
+    const sym = SFSymbol.named(iconName);
+    sym.applyFont(Font.systemFont(12));
+    const ist = top.addStack();
+    ist.imageSize = new Size(18, 18);
+    ist.imageTintColor = Color.white();
+    ist.addImage(sym.image);
+    top.addSpacer(6);
+  } catch (e) {}
+  const n = top.addText(numberText);
+  n.font = Font.boldSystemFont(20);
+  n.textColor = Color.white();
+  w.addSpacer(2);
+  const l = w.addText(labelText);
+  l.font = Font.regularSystemFont(11);
+  l.textColor = new Color("#e8e5e2");
+  w.addSpacer(5);
+  w.addImage(bar(pct));
+}
+
 const w = new ListWidget();
-w.backgroundColor = new Color("#f4efec");
+w.backgroundColor = new Color("#1c1c1e");
+w.setPadding(14, 16, 14, 16);
 try {
   const req = new Request(URL);
   req.timeoutInterval = 10;
   const d = await req.loadJSON();
   const todayPct = Math.min(1, (d.today || 0) / (d.target || 100));
   const levelPct = Math.min(1, (d.into || 0) / 10000);
-  const teal = "#4f8f81", amber = "#c77f1f", red = "#ed313e";
-  const todayCol = todayPct >= 0.8 ? teal : todayPct >= 0.5 ? amber : red;
-
-  const a = w.addText("TODAY");
-  a.font = Font.semiboldSystemFont(10); a.textColor = Color.gray();
-  w.addSpacer(1);
-  const b = w.addText(String(d.today || 0) + " / " + String(d.target || 100));
-  b.font = Font.boldSystemFont(17); b.textColor = new Color(todayCol);
-  w.addSpacer(3);
-  w.addImage(bar(todayPct, todayCol));
-
-  w.addSpacer(9);
-
-  const c = w.addText("LEVEL");
-  c.font = Font.semiboldSystemFont(10); c.textColor = Color.gray();
-  w.addSpacer(1);
-  const e = w.addText(String(d.level || "0.00"));
-  e.font = Font.boldSystemFont(17); e.textColor = new Color(teal);
-  w.addSpacer(3);
-  w.addImage(bar(levelPct, teal));
-
-  w.addSpacer(6);
+  addItem(w, "sun.max.fill", String(d.today || 0) + " / " + String(d.target || 100), "Today Progress", todayPct);
+  w.addSpacer(10);
+  addItem(w, "star.fill", String(d.level || "0.00"), "Level", levelPct);
+  w.addSpacer(8);
   const f = w.addText("Week " + String(d.weekNet || 0) + " / 700");
-  f.font = Font.regularSystemFont(9); f.textColor = Color.gray();
+  f.font = Font.regularSystemFont(9);
+  f.textColor = new Color("#8e8b88");
 } catch (err) {
   const t = w.addText("Levels: no connection");
-  t.font = Font.regularSystemFont(12); t.textColor = Color.gray();
+  t.font = Font.regularSystemFont(12);
+  t.textColor = new Color("#e8e5e2");
+}
+w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+Script.setWidget(w);
+Script.complete();
+`;
+}
+
+function ringScriptText() {
+    return `// Levels Ring widget — Scriptable
+const URL = "${sync.rawUrl}";
+
+function drawRing(pct, text) {
+  const S = 240, cx = S / 2, cy = S / 2, r = 92, lw = 14;
+  const ctx = new DrawContext();
+  ctx.size = new Size(S, S);
+  ctx.opaque = false;
+  ctx.respectScreenScale = true;
+  ctx.setStrokeColor(new Color("#ffffff", 0.22));
+  ctx.setLineWidth(lw);
+  const tp = new Path();
+  tp.addEllipse(new Rect(cx - r, cy - r, r * 2, r * 2));
+  ctx.addPath(tp);
+  ctx.strokePath();
+  if (pct > 0) {
+    ctx.setStrokeColor(new Color("#ffffff"));
+    const p = new Path();
+    const start = -Math.PI / 2;
+    const end = start + Math.PI * 2 * Math.min(1, pct);
+    const steps = Math.max(2, Math.round(120 * Math.min(1, pct)));
+    for (let i = 0; i <= steps; i++) {
+      const a = start + (end - start) * (i / steps);
+      const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+      if (i === 0) p.move(new Point(x, y)); else p.addLine(new Point(x, y));
+    }
+    ctx.addPath(p);
+    ctx.strokePath();
+  }
+  ctx.setTextColor(new Color("#ffffff"));
+  ctx.setFont(Font.boldSystemFont(46));
+  ctx.drawTextInRect(text, new Rect(0, cy - 26, S, 52));
+  return ctx.getImage();
+}
+
+const w = new ListWidget();
+w.backgroundColor = new Color("#1c1c1e");
+w.setPadding(10, 10, 10, 10);
+try {
+  const req = new Request(URL);
+  req.timeoutInterval = 10;
+  const d = await req.loadJSON();
+  const ringPct = Math.min(1, (d.today || 0) / (d.target || 100));
+  const row = w.addStack();
+  row.layoutHorizontally();
+  row.addSpacer();
+  row.addImage(drawRing(ringPct, String(d.level || "0.00")));
+  row.addSpacer();
+  w.addSpacer(4);
+  const lr = w.addStack();
+  lr.layoutHorizontally();
+  lr.addSpacer();
+  const l = lr.addText("LEVEL");
+  l.font = Font.semiboldSystemFont(11);
+  l.textColor = new Color("#e8e5e2");
+  lr.addSpacer();
+} catch (err) {
+  const t = w.addText("Levels: no connection");
+  t.font = Font.regularSystemFont(12);
+  t.textColor = new Color("#e8e5e2");
 }
 w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 Script.setWidget(w);
