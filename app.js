@@ -1,0 +1,612 @@
+'use strict';
+/* Levels — personal life tracker. All data stays in localStorage on this device. */
+
+// ---------- config ----------
+
+const PRAYERS = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const AR_DAYS_SHORT = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+const GYM_DAY = { 6: 'push', 1: 'pull', 3: 'legs' }; // Saturday, Monday, Wednesday
+const DAY_NAME = { push: 'دفع', pull: 'سحب', legs: 'أرجل وكور' };
+
+const PLAN = {
+    push: [
+        { id: 'bench', name: 'بنش برس بالبار', en: 'Bench Press', sets: 3, lo: 8, hi: 12, step: 2.5 },
+        { id: 'ohp', name: 'ضغط كتف بالدمبل جالس', en: 'Seated Dumbbell Shoulder Press', sets: 3, lo: 8, hi: 12, step: 2.5 },
+        { id: 'incline', name: 'ضغط مائل بالدمبل', en: 'Incline Dumbbell Press', sets: 3, lo: 8, hi: 12, step: 2.5 },
+        { id: 'fly', name: 'تفتيح بالكيبل أو الفراشة', en: 'Cable Fly / Pec Deck', sets: 3, lo: 10, hi: 15, step: 2.5 },
+        { id: 'pushdown', name: 'تراي بالكيبل', en: 'Cable Pushdown', sets: 3, lo: 10, hi: 15, step: 2.5 },
+        { id: 'lateral', name: 'رفرفة جانبي بالدمبل', en: 'Lateral Raise', sets: 3, lo: 12, hi: 15, step: 2.5 },
+    ],
+    pull: [
+        { id: 'pulldown', name: 'سحب عالي أمامي', en: 'Lat Pulldown', sets: 3, lo: 8, hi: 12, step: 2.5 },
+        { id: 'cablerow', name: 'سحب كيبل جالس', en: 'Seated Cable Row', sets: 3, lo: 8, hi: 12, step: 2.5 },
+        { id: 'dbrow', name: 'سحب دمبل بيد واحدة', en: 'One-arm Dumbbell Row', sets: 3, lo: 8, hi: 12, step: 2.5 },
+        { id: 'facepull', name: 'فيس بول بالكيبل', en: 'Face Pull', sets: 3, lo: 12, hi: 15, step: 2.5 },
+        { id: 'curl', name: 'بايسبس بالبار أو الدمبل', en: 'Biceps Curl', sets: 3, lo: 10, hi: 12, step: 2.5 },
+    ],
+    legs: [
+        { id: 'legpress', name: 'ليج برس', en: 'Leg Press', sets: 3, lo: 10, hi: 12, step: 5 },
+        { id: 'rdl', name: 'ديدلفت روماني بالدمبل', en: 'Romanian Deadlift', sets: 3, lo: 8, hi: 12, step: 5 },
+        { id: 'legcurl', name: 'ليج كيرل بالماكينة', en: 'Leg Curl', sets: 3, lo: 10, hi: 12, step: 2.5 },
+        { id: 'calf', name: 'سمانة واقف', en: 'Standing Calf Raise', sets: 4, lo: 12, hi: 15, step: 5 },
+        { id: 'plank', name: 'بلانك', en: 'Plank', sets: 3, lo: 30, hi: 60, step: 0, unit: 'sec' },
+    ],
+};
+
+const PTS = {
+    prayer: { p: 2, n: 1 },
+    azkarS: { p: 3, n: 2 }, azkarM: { p: 3, n: 2 },
+    hadith: { p: 2, n: 1 }, wird: { p: 2, n: 1 },
+    workout: { p: 14, n: 7 }, walkGym: { p: 6, n: 3 }, walkRest: { p: 20, n: 10 },
+    cal: { p: 8, n: 4 }, pro: { p: 8, n: 4 }, weight: { p: 4, n: 2 },
+    en: { p: 10, n: 5 }, de: { p: 10, n: 5 },
+    pj: { p: 20, n: 10 },
+};
+
+const DEFAULT_PROFILE = { start: '', calT: 2550, proT: 60, enT: 30, deT: 30, pjT: 60, w0: 74, h: 178 };
+
+const STATUS = [
+    { min: 0.8, label: 'ماشي تمام', color: '#4f8f81' },
+    { min: 0.5, label: 'كويس، بس محتاج دفعة', color: '#c77f1f' },
+    { min: -1, label: 'متأخر عن الهدف', color: '#ed313e' },
+];
+function statusOf(net, target) {
+    const r = net / target;
+    for (const s of STATUS) if (r >= s.min) return s;
+    return STATUS[STATUS.length - 1];
+}
+const TEAL = '#4f8f81';
+
+// ---------- storage ----------
+
+function load(key, fallback) {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+}
+function save(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage full or blocked */ }
+}
+
+let profile = Object.assign({}, DEFAULT_PROFILE, load('lt-profile.v1', {}));
+let gym = load('lt-gym.v1', {});
+
+const TODAY = new Date();
+function dayId(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function monthKey(d) {
+    return 'lt-log-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function addDays(d, n) { const c = new Date(d); c.setDate(c.getDate() + n); return c; }
+
+function getLog(d) {
+    return load(monthKey(d), {})[String(d.getDate())];
+}
+function setDay(d, patch) {
+    if (!profile.start) { profile.start = dayId(d); save('lt-profile.v1', profile); }
+    const key = monthKey(d);
+    const m = load(key, {});
+    const k = String(d.getDate());
+    m[k] = Object.assign({}, m[k] || {}, patch);
+    save(key, m);
+}
+
+// ---------- scoring ----------
+
+function workoutFraction(log, day) {
+    const defs = PLAN[day] || [];
+    if (!log || !log.wk || defs.length === 0) return 0;
+    let done = 0;
+    for (const def of defs) {
+        const e = log.wk.ex[def.id];
+        if (e && e.sets.length > 0 && e.sets.every(r => r > 0)) done++;
+    }
+    return done / defs.length;
+}
+
+function scoreDay(log, date) {
+    const L = log || {};
+    const ended = dayId(date) < dayId(TODAY) && profile.start !== '' && dayId(date) >= profile.start;
+    const gymDay = GYM_DAY[date.getDay()];
+
+    let religion = 0, pen = 0;
+    for (let i = 0; i < 5; i++) {
+        if (L.pr && L.pr[i]) religion += PTS.prayer.p; else if (ended) pen += PTS.prayer.n;
+    }
+    if (L.as) religion += PTS.azkarS.p; else if (ended) pen += PTS.azkarS.n;
+    if (L.am) religion += PTS.azkarM.p; else if (ended) pen += PTS.azkarM.n;
+    if (L.ha) religion += PTS.hadith.p; else if (ended) pen += PTS.hadith.n;
+    if (L.wi) religion += PTS.wird.p; else if (ended) pen += PTS.wird.n;
+
+    let sports = 0;
+    if (gymDay) {
+        const frac = workoutFraction(L, gymDay);
+        sports += Math.round(PTS.workout.p * frac);
+        if (ended && frac === 0) pen += PTS.workout.n;
+        if ((L.walk || 0) >= 30) sports += PTS.walkGym.p; else if (ended) pen += PTS.walkGym.n;
+    } else {
+        const frac = L.wk ? workoutFraction(L, L.wk.day) : 0;
+        if ((L.walk || 0) >= 45) sports += PTS.walkRest.p;
+        else if (frac > 0) sports += Math.round(PTS.walkRest.p * frac);
+        if (ended && (L.walk || 0) < 45 && frac === 0) pen += PTS.walkRest.n;
+    }
+
+    let health = 0;
+    if (L.cal && L.cal > 0 && L.cal <= profile.calT * 1.1) health += PTS.cal.p; else if (ended) pen += PTS.cal.n;
+    if ((L.pro || 0) >= profile.proT) health += PTS.pro.p; else if (ended) pen += PTS.pro.n;
+    if (L.w && L.w > 0) health += PTS.weight.p; else if (ended) pen += PTS.weight.n;
+
+    let culture = 0;
+    if ((L.en || 0) >= profile.enT) culture += PTS.en.p; else if (ended) pen += PTS.en.n;
+    if ((L.de || 0) >= profile.deT) culture += PTS.de.p; else if (ended) pen += PTS.de.n;
+
+    let career = 0;
+    if ((L.pj || 0) >= profile.pjT) career += PTS.pj.p;
+    else if ((L.pj || 0) >= profile.pjT / 2) career += PTS.pj.p / 2;
+    if (ended && (L.pj || 0) < profile.pjT / 2) pen += PTS.pj.n;
+
+    const earned = religion + sports + health + culture + career;
+    return { net: earned - pen, earned, pen, religion, sports, health, culture, career };
+}
+
+// Level: a full 100-point day = 0.01 level; level = cumulative net / 10,000.
+function levelOf(totalRaw) {
+    const total = Math.max(0, totalRaw);
+    const whole = Math.floor(total / 10000);
+    const into = total - whole * 10000;
+    return { display: (total / 10000).toFixed(2), whole, into, pct: into / 10000, total };
+}
+
+function weekNumber(date, start) {
+    if (!start) return 1;
+    const ms = new Date(dayId(date) + 'T00:00:00') - new Date(start + 'T00:00:00');
+    return Math.max(1, Math.floor(ms / 86400000 / 7) + 1);
+}
+function isDeload(date, start) {
+    const w = weekNumber(date, start);
+    return w >= 5 && w % 5 === 0;
+}
+
+function fmtNum(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
+function arDate(d) { return AR_DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + AR_MONTHS[d.getMonth()]; }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+// ---------- computed state ----------
+
+function computeAll() {
+    const todayLog = getLog(TODAY);
+    const todayScore = scoreDay(todayLog, TODAY);
+
+    let week = { net: 0, earned: 0, pen: 0, areas: { religion: 0, sports: 0, health: 0, culture: 0, career: 0 }, days: [] };
+    for (let i = 6; i >= 0; i--) {
+        const d = addDays(TODAY, -i);
+        const s = scoreDay(getLog(d), d);
+        week.net += s.net; week.earned += s.earned; week.pen += s.pen;
+        for (const k of Object.keys(week.areas)) week.areas[k] += s[k];
+        week.days.push({ label: AR_DAYS_SHORT[d.getDay()], value: s.earned });
+    }
+
+    let total = 0;
+    const startD = profile.start || dayId(TODAY);
+    for (let i = 0; i < 400; i++) {
+        const d = addDays(TODAY, -i);
+        if (dayId(d) < startD) break;
+        total += scoreDay(getLog(d), d).net;
+    }
+    const lvl = levelOf(total);
+
+    let streak = 0;
+    for (let i = 1; i <= 60; i++) {
+        const d = addDays(TODAY, -i);
+        if (profile.start && dayId(d) < profile.start) break;
+        if (scoreDay(getLog(d), d).net >= 80) streak++; else break;
+    }
+
+    const weights = [];
+    for (let i = 60; i >= 0; i--) {
+        const d = addDays(TODAY, -i);
+        const w = (getLog(d) || {}).w;
+        if (w && w > 0) weights.push({ label: d.getDate() + ' ' + AR_MONTHS[d.getMonth()], value: w });
+    }
+
+    return { todayLog, todayScore, week, lvl, streak, weights };
+}
+
+// ---------- small view helpers ----------
+
+function barHtml(ratio, color) {
+    const pct = Math.max(0, Math.min(100, ratio * 100));
+    return '<div class="bar"><i style="width:' + pct + '%;background:' + color + '"></i></div>';
+}
+function lvlHtml(label, value, ratio, color) {
+    return '<div class="lvl"><div class="lvl-head"><span>' + label + '</span><b>' + value + '</b></div>' + barHtml(ratio, color) + '</div>';
+}
+function chipHtml(id, label, on) {
+    return '<button type="button" class="chip" data-act="chip" data-id="' + id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + label + '</button>';
+}
+function stepperHtml(id, value, unit, dec) {
+    const v = dec ? Number(value).toFixed(dec) : String(value);
+    return '<span class="step">' +
+        '<button type="button" data-act="inc" data-id="' + id + '" aria-label="زيادة">+</button>' +
+        '<b>' + v + (unit ? ' <small>' + unit + '</small>' : '') + '</b>' +
+        '<button type="button" data-act="dec" data-id="' + id + '" aria-label="نقصان">−</button>' +
+        '</span>';
+}
+function taskHtml(name, pts, pen, inner) {
+    return '<div class="task"><div class="task-head"><span class="task-name">' + name + '</span>' +
+        (pts ? '<span class="task-pts"><bdi>+' + pts + '</bdi> نقطة · الخصم <bdi>' + pen + '</bdi></span>' : '') +
+        '</div>' + (inner || '') + '</div>';
+}
+
+// ---------- today tab ----------
+
+function renderToday(S) {
+    const L = S.todayLog || {};
+    const st = statusOf(S.todayScore.earned, 100);
+    const wst = statusOf(S.week.net, 700);
+    const gymDay = GYM_DAY[TODAY.getDay()];
+
+    let h = '';
+    h += '<div class="group"><div class="glabel">نقاطك</div><h2>النهاردة والأسبوع</h2>';
+    h += '<div class="score"><div class="score-num" style="color:' + st.color + '"><bdi>' + S.todayScore.earned + '</bdi><small> / 100</small></div>' +
+        '<div class="score-status">' + st.label + '</div></div>';
+    h += lvlHtml('الأسبوع (بعد الخصومات)', S.week.net + ' من 700', Math.max(0, S.week.net) / 700, wst.color);
+    h += '<div class="caption">خصومات الأسبوع حتى الآن: <bdi>' + S.week.pen + '</bdi> نقطة. الخصم بيتحسب بعد ما اليوم يخلص، فلسّه قدامك فرصة تكمّل مهام النهاردة.</div>';
+    if (S.streak > 0) h += '<div class="caption">سلسلة الأيام فوق 80 نقطة: <bdi>' + S.streak + '</bdi> ' + (S.streak === 1 ? 'يوم' : 'أيام') + '.</div>';
+    h += '</div>';
+
+    h += '<div class="group"><h2>الجانب الديني</h2>';
+    h += taskHtml('الصلوات الخمس', '2 لكل صلاة', '1',
+        '<div class="chips">' + PRAYERS.map((p, i) => chipHtml('pr' + i, p, !!(L.pr && L.pr[i]))).join('') + '</div>');
+    h += '<div class="chips" style="margin-top:10px">' +
+        chipHtml('as', 'أذكار الصباح', !!L.as) + chipHtml('am', 'أذكار المساء', !!L.am) +
+        chipHtml('ha', 'حديث اليوم', !!L.ha) + chipHtml('wi', 'الورد', !!L.wi) + '</div>';
+    h += '<div class="caption">أذكار الصباح <bdi>+3</bdi> وخصمها <bdi>2</bdi> · أذكار المساء <bdi>+3</bdi> وخصمها <bdi>2</bdi> · الحديث <bdi>+2</bdi> وخصمه <bdi>1</bdi> · الورد <bdi>+2</bdi> وخصمه <bdi>1</bdi>.</div>';
+    h += '</div>';
+
+    h += '<div class="group"><h2>الجانب الرياضي</h2>';
+    if (gymDay) {
+        h += taskHtml('النهاردة يوم ' + DAY_NAME[gymDay] + ' في الجيم', '14', '7',
+            '<div class="caption">نقاط التمرين بتحسب من اللي تسجله في تبويب الجيم: كل تمرين تكمل مجموعاته يقربك من الـ 14.</div>' +
+            '<button type="button" class="btn btn-secondary" data-act="goto" data-id="gym">سجّل تمرين النهاردة</button>');
+        h += taskHtml('دقائق المشي النهاردة', '6', '3', stepperHtml('walk', L.walk || 0, 'دقيقة'));
+    } else {
+        h += taskHtml('النهاردة راحة من الجيم', '20', '10',
+            '<div class="caption">يوم راحة: مشي 45 دقيقة ياخد نقاط الرياضة كلها. ولو تمرنت بدل المشي، سجّله من تبويب الجيم ويتحسب بنفس نسبة إكمالك.</div>');
+        h += taskHtml('دقائق المشي النهاردة', '', '', stepperHtml('walk', L.walk || 0, 'دقيقة'));
+    }
+    h += '</div>';
+
+    h += '<div class="group"><h2>الجانب الصحي</h2>';
+    h += taskHtml('سعرات ضمن الهدف (' + profile.calT + ' كالوري)', '8', '4', stepperHtml('cal', L.cal || 0, 'كالوري'));
+    h += taskHtml('بروتين (' + profile.proT + ' جم أو أكتر)', '8', '4', stepperHtml('pro', L.pro || 0, 'جم'));
+    h += taskHtml('سجّل وزنك', '4', '2', stepperHtml('w', L.w || profile.w0, 'كجم', 1));
+    h += '</div>';
+
+    h += '<div class="group"><h2>الجانب الثقافي</h2>';
+    h += taskHtml('إنجليزي (' + profile.enT + ' دقيقة)', '10', '5', stepperHtml('en', L.en || 0, 'دقيقة'));
+    h += taskHtml('ألماني (' + profile.deT + ' دقيقة)', '10', '5', stepperHtml('de', L.de || 0, 'دقيقة'));
+    h += '</div>';
+
+    h += '<div class="group"><h2>الجانب الوظيفي</h2>';
+    h += taskHtml('مشروعك الجديد (' + profile.pjT + ' دقيقة = 20 نقطة، نصها = 10)', '20', '10', stepperHtml('pj', L.pj || 0, 'دقيقة'));
+    h += '</div>';
+
+    return h;
+}
+
+// ---------- gym tab ----------
+
+let pickedDay = null;
+let savedNotes = [];
+
+function gymDraft(day, deload) {
+    const existing = getLog(TODAY);
+    if (existing && existing.wk && existing.wk.day === day) return existing.wk.ex;
+    const d = {};
+    for (const def of PLAN[day]) {
+        const g = gym[def.id];
+        const n = deload ? Math.ceil(def.sets / 2) : def.sets;
+        d[def.id] = { kg: (g && g.kg) || 0, sets: Array.from({ length: n }, () => (g && g.rep) || def.lo) };
+    }
+    return d;
+}
+let draft = null;
+
+function renderGym() {
+    const scheduled = GYM_DAY[TODAY.getDay()] || null;
+    const day = scheduled || pickedDay || 'push';
+    if (!draft || draft._day !== day) { draft = gymDraft(day, false); draft._day = day; }
+    const deload = isDeload(TODAY, profile.start || dayId(TODAY));
+    const defs = PLAN[day];
+
+    let h = '';
+    if (deload) {
+        h += '<div class="callout callout-warning"><div class="callout-title">أسبوع تخفيف</div><p>الأسبوع ' + weekNumber(TODAY, profile.start || dayId(TODAY)) + ' أسبوع تخفيف: نص عدد المجموعات بنفس الأوزان، عشان جسمك يرايح ويرجع أقوى.</p></div>';
+    }
+
+    h += '<div class="group"><h2>البرنامج الأسبوعي</h2><div class="rows">' +
+        '<div class="row"><div><div class="r-name">السبت — دفع</div><div class="r-detail">صدر، كتف، تراي</div></div></div>' +
+        '<div class="row"><div><div class="r-name">الاثنين — سحب</div><div class="r-detail">ظهر، بايسبس</div></div></div>' +
+        '<div class="row"><div><div class="r-name">الأربعاء — أرجل وكور</div><div class="r-detail">أرجل، سمانة، بلانك</div></div></div>' +
+        '<div class="row"><div><div class="r-name">باقي الأيام</div><div class="r-detail">راحة + مشي من 30 لـ 45 دقيقة</div></div></div>' +
+        '</div></div>';
+
+    h += '<div class="group"><h2>' + (scheduled ? 'تمرين النهاردة: يوم ' + DAY_NAME[scheduled] : 'النهاردة راحة') + '</h2>';
+    if (!scheduled) {
+        h += '<p style="color:var(--ink2)">مفيش تمرين مجدول النهاردة. لو حابب تتمرن زيادة، اختار اليوم:</p>' +
+            '<div class="chips" style="margin-bottom:14px">' + ['push', 'pull', 'legs'].map(k =>
+                '<button type="button" class="chip" data-act="pickday" data-id="' + k + '" aria-pressed="' + (pickedDay === k ? 'true' : 'false') + '">' + DAY_NAME[k] + '</button>').join('') + '</div>';
+    }
+
+    h += '<div class="exlist">';
+    let logged = 0;
+    for (const def of defs) {
+        const e = draft[def.id];
+        if (e && e.sets.every(r => r > 0)) logged++;
+        const unit = def.unit === 'sec' ? 'ثانية' : 'عدّة';
+        h += '<div class="ex"><div class="ex-head"><div><div class="ex-name">' + def.name + '</div><div class="ex-en">' + def.en + '</div></div>' +
+            '<div class="ex-target">الهدف: <bdi>' + def.sets + '</bdi> × <bdi>' + def.lo + '–' + def.hi + '</bdi> ' + unit + '</div></div>';
+        if (def.unit !== 'sec') {
+            h += '<div class="ex-row"><span>الوزن</span>' + stepperHtml('kg:' + def.id, e.kg, 'كجم', def.step < 1 ? 1 : 0) + '</div>';
+        }
+        e.sets.forEach((r, i) => {
+            h += '<div class="ex-row"><span>مجموعة <bdi>' + (i + 1) + '</bdi></span>' + stepperHtml('set:' + def.id + ':' + i, r, unit) + '</div>';
+        });
+        h += '</div>';
+    }
+    h += '</div>';
+
+    h += '<button type="button" class="btn btn-primary" data-act="saveworkout" data-id="' + day + '"' + (logged === 0 ? ' disabled' : '') + '>احفظ التمرين (' + logged + ' من ' + defs.length + ' تمارين)</button>';
+
+    if (savedNotes.length > 0) {
+        h += '<div class="callout callout-note saved"><div class="callout-title">اتحفظ — أهداف المرة الجاية</div><ol>' +
+            savedNotes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ol></div>';
+    }
+    h += '</div>';
+
+    h += '<div class="group"><h2>نظام التدرج</h2><div class="callout callout-warning"><ol style="margin:0">' +
+        '<li>ابدأ بوزن خفيف تقدر تكمل بيه المجموعات بتكنيك سليم، وسجّله. التكنيك قبل الوزن.</li>' +
+        '<li>لو كملت هدفك في كل المجموعات، التطبيق يزوّدلك عدّة في المجموعة المرة الجاية.</li>' +
+        '<li>لما توصل أعلى عدد في المدى في كل المجموعات، الوزن يزيد 2.5 كجم (5 كجم للأرجل) وترجع لأول المدى.</li>' +
+        '<li>لو مكملتش الهدف، الهدف يفضل زي ما هو لحد ما تعدّيه.</li>' +
+        '<li>كل خامس أسبوع أسبوع تخفيف: نص المجموعات بنفس الوزن.</li>' +
+        '<li>سخّن من 5 لـ 10 دقائق قبل التمرين، وكارديو خفيف أيام الراحة.</li>' +
+        '</ol></div>' +
+        '<div class="callout callout-warning"><div class="callout-title">ملحوظة</div><p style="margin:0">البرنامج ده خطة تدريب عامة للمبتدئين معاد تصميمها من تمارين ملفك، مش نصيحة طبية. لو عندك أي إصابة أو حالة صحية، اسأل دكتور أو مدرب قبل ما تبدأ.</p></div></div>';
+
+    return h;
+}
+
+function applySession(day, exLog, deload) {
+    const notes = [];
+    for (const def of PLAN[day] || []) {
+        const e = exLog[def.id];
+        if (!e || e.sets.length === 0 || !e.sets.every(r => r > 0)) continue;
+        const cur = gym[def.id] || { kg: e.kg, rep: def.lo };
+        cur.kg = e.kg;
+        if (def.unit === 'sec') {
+            if (e.sets.every(r => r >= cur.rep)) {
+                cur.rep = Math.min(cur.rep + 5, def.hi);
+                notes.push(def.name + ': الهدف الجاي ' + cur.rep + ' ثانية');
+            }
+        } else if (!deload && e.sets.every(r => r >= def.hi) && cur.rep >= def.hi) {
+            cur.kg = e.kg + def.step;
+            cur.rep = def.lo;
+            notes.push(def.name + ': الوزن الجاي ' + fmtNum(cur.kg) + ' كجم');
+        } else if (e.sets.every(r => r >= cur.rep)) {
+            cur.rep = Math.min(cur.rep + 1, def.hi);
+            notes.push(def.name + ': الهدف الجاي ' + cur.rep + ' عدّة في المجموعة');
+        } else {
+            notes.push(def.name + ': نفس الهدف المرة الجاية');
+        }
+        gym[def.id] = cur;
+    }
+    save('lt-gym.v1', gym);
+    return notes;
+}
+
+// ---------- progress tab ----------
+
+function bars7Svg(days) {
+    // horizontal rows: day label + bar + value
+    let h = '<div class="chart">';
+    for (const d of days) {
+        const pct = Math.max(0, Math.min(100, d.value));
+        h += '<div style="display:flex;align-items:center;gap:10px;margin:6px 0">' +
+            '<span style="min-width:52px;color:var(--ink2);font-size:12px">' + d.label + '</span>' +
+            '<div class="bar" style="flex:1"><i style="width:' + pct + '%;background:rgba(115,168,154,.45)"></i></div>' +
+            '<b style="min-width:24px;text-align:end">' + d.value + '</b></div>';
+    }
+    return h + '</div>';
+}
+
+function weightSvg(weights) {
+    if (weights.length < 2) return '';
+    const W = 320, H = 120, P = 8;
+    const vals = weights.map(w => w.value);
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const span = (max - min) || 1;
+    const pts = weights.map((w, i) => {
+        const x = P + (W - 2 * P) * (weights.length === 1 ? 0 : i / (weights.length - 1));
+        const y = P + (H - 2 * P) * (1 - (w.value - min) / span);
+        return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="خط الوزن">' +
+        '<polyline points="' + pts + '" fill="none" stroke="' + TEAL + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '</svg>' +
+        '<div class="chart-note">من ' + fmtNum(min) + ' لـ ' + fmtNum(max) + ' كجم</div>';
+}
+
+function renderProg(S) {
+    const lvl = S.lvl;
+    let h = '';
+
+    h += '<div class="group"><h2>مستواك</h2>';
+    h += '<div class="score"><div class="score-num" style="color:' + TEAL + '"><bdi>' + lvl.display + '</bdi></div><div class="score-status">المستوى الحالي</div></div>';
+    h += lvlHtml('نحو المستوى ' + (lvl.whole + 1), lvl.into + ' من 10000 نقطة', lvl.pct, TEAL);
+    h += '<div class="caption">مجموع نقاطك من أول يوم بعد الخصومات: <bdi>' + lvl.total + '</bdi> نقطة. كل يوم كامل (100 نقطة) يزوّد مستواك <bdi>0.01</bdi>، والخصومات تنزّله. 100 يوم كامل = مستوى واحد.</div>';
+    h += '</div>';
+
+    h += '<div class="group"><h2>نقاط آخر 7 أيام</h2>';
+    h += '<div class="chart-note">النقاط المكتسبة كل يوم قبل الخصم</div>';
+    h += bars7Svg(S.week.days);
+    h += '<div class="caption">إجمالي الأسبوع بعد الخصومات: <bdi>' + S.week.net + '</bdi> من 700 (مكتسب <bdi>' + S.week.earned + '</bdi> − خصم <bdi>' + S.week.pen + '</bdi>). سلسلة الأيام فوق 80: <bdi>' + S.streak + '</bdi>.</div>';
+    h += '</div>';
+
+    h += '<div class="group"><h2>مستوى كل جانب هالأسبوع</h2>';
+    const areas = [['religion', 'ديني'], ['sports', 'رياضي'], ['health', 'صحي'], ['culture', 'ثقافي'], ['career', 'وظيفي']];
+    for (const [k, label] of areas) {
+        const v = S.week.areas[k];
+        h += lvlHtml(label, v + ' من 140', Math.max(0, v) / 140, statusOf(v, 140).color);
+    }
+    h += '</div>';
+
+    h += '<div class="group"><h2>الوزن</h2>';
+    if (S.weights.length >= 2) {
+        h += weightSvg(S.weights);
+        const lastW = S.weights[S.weights.length - 1];
+        h += '<div class="caption">آخر تسجيل: <bdi>' + fmtNum(lastW.value) + '</bdi> كجم يوم ' + lastW.label + '. البداية: <bdi>' + fmtNum(profile.w0) + '</bdi> كجم، الطول: <bdi>' + profile.h + '</bdi> سم.</div>';
+    } else {
+        h += '<p style="color:var(--ink2)">سجّل وزنك يوميًا من تبويب اليوم، وهنا هيظهر خط تطوره.</p>';
+    }
+    h += '</div>';
+
+    h += '<div class="group"><h2>أهدافك</h2>';
+    h += taskHtml('هدف السعرات اليومي', '', '', stepperHtml('t:calT', profile.calT, 'كالوري'));
+    h += taskHtml('هدف البروتين اليومي', '', '', stepperHtml('t:proT', profile.proT, 'جم'));
+    h += taskHtml('دقائق الإنجليزي', '', '', stepperHtml('t:enT', profile.enT, 'دقيقة'));
+    h += taskHtml('دقائق الألماني', '', '', stepperHtml('t:deT', profile.deT, 'دقيقة'));
+    h += taskHtml('دقائق المشروع', '', '', stepperHtml('t:pjT', profile.pjT, 'دقيقة'));
+    h += '</div>';
+
+    return h;
+}
+
+// ---------- actions ----------
+
+const STEP_DEFS = {
+    walk: { step: 5, min: 0, max: 180, field: 'walk' },
+    cal: { step: 50, min: 0, max: 6000, field: 'cal' },
+    pro: { step: 5, min: 0, max: 300, field: 'pro' },
+    w: { step: 0.1, min: 40, max: 200, field: 'w' },
+    en: { step: 5, min: 0, max: 240, field: 'en' },
+    de: { step: 5, min: 0, max: 240, field: 'de' },
+    pj: { step: 15, min: 0, max: 360, field: 'pj' },
+};
+const TARGET_DEFS = {
+    calT: { step: 50, min: 1000, max: 5000 },
+    proT: { step: 5, min: 30, max: 300 },
+    enT: { step: 5, min: 5, max: 180 },
+    deT: { step: 5, min: 5, max: 180 },
+    pjT: { step: 15, min: 15, max: 360 },
+};
+
+let currentTab = 'today';
+
+function rerender() {
+    const S = computeAll();
+    // top bars
+    const st = statusOf(S.todayScore.earned, 100);
+    document.getElementById('tbTodayVal').textContent = S.todayScore.earned + ' من 100';
+    const tb = document.getElementById('tbTodayBar');
+    tb.style.width = Math.max(0, Math.min(100, S.todayScore.earned)) + '%';
+    tb.style.background = st.color;
+    document.getElementById('tbLevelLabel').textContent = 'المستوى ' + S.lvl.display;
+    document.getElementById('tbLevelVal').textContent = S.lvl.into + ' من 10000 للمستوى ' + (S.lvl.whole + 1);
+    const lb = document.getElementById('tbLevelBar');
+    lb.style.width = (S.lvl.pct * 100) + '%';
+    lb.style.background = TEAL;
+
+    document.getElementById('tab-today').innerHTML = renderToday(S);
+    document.getElementById('tab-gym').innerHTML = renderGym();
+    document.getElementById('tab-prog').innerHTML = renderProg(S);
+}
+
+function handleAct(act, id, el) {
+    const L = getLog(TODAY) || {};
+    if (act === 'chip') {
+        if (id.startsWith('pr')) {
+            const i = Number(id.slice(2));
+            const pr = (L.pr || [false, false, false, false, false]).slice();
+            pr[i] = !pr[i];
+            setDay(TODAY, { pr });
+        } else {
+            setDay(TODAY, { [id]: !L[id] });
+        }
+        rerender();
+    } else if (act === 'inc' || act === 'dec') {
+        const dir = act === 'inc' ? 1 : -1;
+        if (id.startsWith('t:')) {
+            const k = id.slice(2);
+            const def = TARGET_DEFS[k];
+            profile[k] = Math.round(Math.max(def.min, Math.min(def.max, profile[k] + dir * def.step)) * 10) / 10;
+            save('lt-profile.v1', profile);
+        } else if (id.startsWith('kg:')) {
+            const exId = id.slice(3);
+            const def = Object.values(PLAN).flat().find(d => d.id === exId);
+            const e = draft[exId];
+            e.kg = Math.round(Math.max(0, Math.min(400, e.kg + dir * def.step)) * 10) / 10;
+        } else if (id.startsWith('set:')) {
+            const parts = id.split(':');
+            const exId = parts[1], i = Number(parts[2]);
+            const def = Object.values(PLAN).flat().find(d => d.id === exId);
+            const stp = def.unit === 'sec' ? 5 : 1;
+            const mx = def.unit === 'sec' ? 300 : 50;
+            const e = draft[exId];
+            e.sets[i] = Math.max(0, Math.min(mx, e.sets[i] + dir * stp));
+        } else {
+            const def = STEP_DEFS[id];
+            const cur = L[def.field] !== undefined ? L[def.field] : (id === 'w' ? profile.w0 : 0);
+            const next = Math.round(Math.max(def.min, Math.min(def.max, cur + dir * def.step)) * 10) / 10;
+            setDay(TODAY, { [def.field]: next });
+        }
+        rerender();
+    } else if (act === 'goto') {
+        switchTab(id);
+    } else if (act === 'pickday') {
+        pickedDay = id;
+        draft = null;
+        savedNotes = [];
+        rerender();
+    } else if (act === 'saveworkout') {
+        const day = id;
+        const exLog = {};
+        for (const def of PLAN[day]) {
+            const e = draft[def.id];
+            if (e) exLog[def.id] = { kg: e.kg, sets: e.sets.slice() };
+        }
+        const deload = isDeload(TODAY, profile.start || dayId(TODAY));
+        setDay(TODAY, { wk: { day, ex: exLog } });
+        savedNotes = applySession(day, exLog, deload);
+        rerender();
+    }
+}
+
+function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'true' : 'false'));
+    for (const t of ['today', 'gym', 'prog']) {
+        document.getElementById('tab-' + t).hidden = t !== tab;
+    }
+    window.scrollTo(0, 0);
+}
+
+document.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-act]');
+    if (el) { handleAct(el.dataset.act, el.dataset.id, el); return; }
+    const tabBtn = ev.target.closest('.tab');
+    if (tabBtn) switchTab(tabBtn.dataset.tab);
+});
+
+document.getElementById('todayDate').textContent = arDate(TODAY);
+rerender();
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+}

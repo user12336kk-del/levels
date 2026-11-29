@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Levels</title>
+<meta name="description" content="سجّل يومك في دقيقة: صلاتك وأذكارك، تمرينك، أكلك، تعلّمك وشغلك.">
+<meta name="theme-color" content="#f4efec">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Levels">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Levels</h1>
+    <div class="date" id="todayDate"></div>
+    <p class="intro">سجّل يومك في دقيقة: صلاتك وأذكارك، تمرينك، أكلك، تعلّمك وشغلك. كل مهمة ليها نقاط تكسبها، واللي يفوتك منها عليه خصم يتنزّل من مجموعك. الهدف 100 نقطة كل يوم.</p>
+    <div class="topbars">
+      <div class="lvl">
+        <div class="lvl-head"><span>اليوم</span><b id="tbTodayVal"></b></div>
+        <div class="bar"><i id="tbTodayBar"></i></div>
+      </div>
+      <div class="lvl">
+        <div class="lvl-head"><span id="tbLevelLabel">المستوى</span><b id="tbLevelVal"></b></div>
+        <div class="bar"><i id="tbLevelBar"></i></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="أقسام التطبيق">
+    <button type="button" data-tab="today" class="tab" aria-current="true">اليوم</button>
+    <button type="button" data-tab="gym" class="tab">الجيم</button>
+    <button type="button" data-tab="prog" class="tab">التقدم</button>
+  </nav>
+
+  <main>
+    <section id="tab-today"></section>
+    <section id="tab-gym" hidden></section>
+    <section id="tab-prog" hidden></section>
+  </main>
+
+  <footer class="closing">بياناتك متسجلة على جهازك بس، مش على أي سيرفر. نظام النقاط من ملف الإكسيل بتاعك، وأهداف الأكل والوزن أرقامك إنت، مش نصيحة طبية.</footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
