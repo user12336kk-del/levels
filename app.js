@@ -759,5 +759,14 @@ document.getElementById('todayDate').textContent = arDate(TODAY);
 rerender();
 
 if ('serviceWorker' in navigator) {
+    // Auto-reload once when a new service worker takes over, so updates
+    // land without the user clearing anything.
+    const hadController = !!navigator.serviceWorker.controller;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || refreshing) return;
+        refreshing = true;
+        location.reload();
+    });
     navigator.serviceWorker.register('sw.js').catch(() => {});
 }
