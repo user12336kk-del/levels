@@ -499,7 +499,7 @@ function renderProg(S) {
         if (sync.rawUrl) {
             h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="bars">انسخ سكريبت الشرائط — سمّه Levels Bars</button>';
             h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="ring">انسخ سكريبت الحلقة — سمّه Levels Ring</button>';
-            h += '<div class="caption">كل زرار بيعمل سكربت مختلف: الأول ويدجت شرائط (Today Progress + Level)، والتاني حلقة Level دائرية. اعمل سكربتين في Scriptable وسمّهم زي المكتوب عشان تحط ويدجت من كل نوع.</div>';
+            h += '<div class="caption">كل زرار بيعمل سكربت مختلف: الأول ويدجت شرائط (Today Progress + Level)، والتاني حلقة Level دائرية. اعمل سكربتين في Scriptable وسمّهم زي المكتوب. نفس السكربت بيغير شكله لوحده حسب المكان: الشاشة الرئيسية (صغير/وسط) أو شاشة القفل (دائري أو مستطيل).</div>';
             h += '<div class="caption" id="copyStatus"></div>';
             h += '<div id="scriptBoxWrap"></div>';
         }
@@ -720,8 +720,9 @@ async function doSync() {
 }
 
 function widgetScriptText() {
-    return `// Levels widget — Scriptable
+    return `// Levels Bars widget — Scriptable
 const URL = "${sync.rawUrl}";
+const family = config.widgetFamily || "small";
 
 function bar(pct) {
   const W = 300, H = 10;
@@ -740,6 +741,37 @@ function bar(pct) {
     ctx.addPath(fg);
     ctx.fillPath();
   }
+  return ctx.getImage();
+}
+
+function ring(pct, text) {
+  const S = 240, cx = S / 2, cy = S / 2, r = 92, lw = 14;
+  const ctx = new DrawContext();
+  ctx.size = new Size(S, S);
+  ctx.opaque = false;
+  ctx.setStrokeColor(new Color("#ffffff", 0.22));
+  ctx.setLineWidth(lw);
+  const tp = new Path();
+  tp.addEllipse(new Rect(cx - r, cy - r, r * 2, r * 2));
+  ctx.addPath(tp);
+  ctx.strokePath();
+  if (pct > 0) {
+    ctx.setStrokeColor(new Color("#ffffff"));
+    const p = new Path();
+    const start = -Math.PI / 2;
+    const end = start + Math.PI * 2 * Math.min(1, pct);
+    const steps = Math.max(2, Math.round(120 * Math.min(1, pct)));
+    for (let i = 0; i <= steps; i++) {
+      const a = start + (end - start) * (i / steps);
+      const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+      if (i === 0) p.move(new Point(x, y)); else p.addLine(new Point(x, y));
+    }
+    ctx.addPath(p);
+    ctx.strokePath();
+  }
+  ctx.setTextColor(new Color("#ffffff"));
+  ctx.setFont(Font.boldSystemFont(46));
+  ctx.drawTextInRect(text, new Rect(0, cy - 26, S, 52));
   return ctx.getImage();
 }
 
@@ -768,21 +800,39 @@ function addItem(w, iconName, numberText, labelText, pct) {
 }
 
 const w = new ListWidget();
-w.backgroundColor = new Color("#1c1c1e");
-w.setPadding(14, 16, 14, 16);
 try {
   const req = new Request(URL);
   req.timeoutInterval = 10;
   const d = await req.loadJSON();
   const todayPct = Math.min(1, (d.today || 0) / (d.target || 100));
   const levelPct = Math.min(1, (d.into || 0) / 10000);
-  addItem(w, "sun.max.fill", String(d.today || 0) + " / " + String(d.target || 100), "Today Progress", todayPct);
-  w.addSpacer(10);
-  addItem(w, "star.fill", String(d.level || "0.00"), "Level", levelPct);
-  w.addSpacer(8);
-  const f = w.addText("Week " + String(d.weekNet || 0) + " / 700");
-  f.font = Font.regularSystemFont(9);
-  f.textColor = new Color("#8e8b88");
+
+  if (family === "accessoryCircular") {
+    w.addImage(ring(todayPct, String(d.today || 0)));
+  } else if (family === "accessoryRectangular") {
+    const t1 = w.addText("Today " + String(d.today || 0) + "/" + String(d.target || 100));
+    t1.font = Font.semiboldSystemFont(11); t1.textColor = Color.white();
+    w.addSpacer(2);
+    w.addImage(bar(todayPct));
+    w.addSpacer(5);
+    const t2 = w.addText("Level " + String(d.level || "0.00"));
+    t2.font = Font.semiboldSystemFont(11); t2.textColor = Color.white();
+    w.addSpacer(2);
+    w.addImage(bar(levelPct));
+  } else if (family === "accessoryInline") {
+    const t = w.addText(String(d.today || 0) + "/100 · Lv " + String(d.level || "0.00"));
+    t.font = Font.regularSystemFont(13); t.textColor = Color.white();
+  } else {
+    w.backgroundColor = new Color("#1c1c1e");
+    w.setPadding(14, 16, 14, 16);
+    addItem(w, "sun.max.fill", String(d.today || 0) + " / " + String(d.target || 100), "Today Progress", todayPct);
+    w.addSpacer(10);
+    addItem(w, "star.fill", String(d.level || "0.00"), "Level", levelPct);
+    w.addSpacer(8);
+    const f = w.addText("Week " + String(d.weekNet || 0) + " / 700");
+    f.font = Font.regularSystemFont(9);
+    f.textColor = new Color("#8e8b88");
+  }
 } catch (err) {
   const t = w.addText("Levels: no connection");
   t.font = Font.regularSystemFont(12);
@@ -797,6 +847,27 @@ Script.complete();
 function ringScriptText() {
     return `// Levels Ring widget — Scriptable
 const URL = "${sync.rawUrl}";
+const family = config.widgetFamily || "small";
+
+function bar(pct) {
+  const W = 300, H = 10;
+  const ctx = new DrawContext();
+  ctx.size = new Size(W, H);
+  ctx.opaque = false;
+  ctx.setFillColor(new Color("#ffffff", 0.22));
+  const bg = new Path();
+  bg.addRoundedRect(new Rect(0, 0, W, H), H / 2, H / 2);
+  ctx.addPath(bg);
+  ctx.fillPath();
+  if (pct > 0) {
+    ctx.setFillColor(new Color("#ffffff"));
+    const fg = new Path();
+    fg.addRoundedRect(new Rect(0, 0, Math.max(H, Math.round(W * Math.min(1, pct))), H), H / 2, H / 2);
+    ctx.addPath(fg);
+    ctx.fillPath();
+  }
+  return ctx.getImage();
+}
 
 function drawRing(pct, text) {
   const S = 240, cx = S / 2, cy = S / 2, r = 92, lw = 14;
@@ -831,26 +902,45 @@ function drawRing(pct, text) {
 }
 
 const w = new ListWidget();
-w.backgroundColor = new Color("#1c1c1e");
-w.setPadding(10, 10, 10, 10);
 try {
   const req = new Request(URL);
   req.timeoutInterval = 10;
   const d = await req.loadJSON();
-  const ringPct = Math.min(1, (d.today || 0) / (d.target || 100));
-  const row = w.addStack();
-  row.layoutHorizontally();
-  row.addSpacer();
-  row.addImage(drawRing(ringPct, String(d.level || "0.00")));
-  row.addSpacer();
-  w.addSpacer(4);
-  const lr = w.addStack();
-  lr.layoutHorizontally();
-  lr.addSpacer();
-  const l = lr.addText("LEVEL");
-  l.font = Font.semiboldSystemFont(11);
-  l.textColor = new Color("#e8e5e2");
-  lr.addSpacer();
+  const todayPct = Math.min(1, (d.today || 0) / (d.target || 100));
+  const levelPct = Math.min(1, (d.into || 0) / 10000);
+
+  if (family === "accessoryCircular") {
+    w.addImage(drawRing(todayPct, String(d.level || "0.00")));
+  } else if (family === "accessoryRectangular") {
+    const t1 = w.addText("Level " + String(d.level || "0.00"));
+    t1.font = Font.semiboldSystemFont(11); t1.textColor = Color.white();
+    w.addSpacer(2);
+    w.addImage(bar(levelPct));
+    w.addSpacer(5);
+    const t2 = w.addText("Today " + String(d.today || 0) + "/" + String(d.target || 100));
+    t2.font = Font.semiboldSystemFont(11); t2.textColor = Color.white();
+    w.addSpacer(2);
+    w.addImage(bar(todayPct));
+  } else if (family === "accessoryInline") {
+    const t = w.addText("Lv " + String(d.level || "0.00") + " · " + String(d.today || 0) + "/100");
+    t.font = Font.regularSystemFont(13); t.textColor = Color.white();
+  } else {
+    w.backgroundColor = new Color("#1c1c1e");
+    w.setPadding(10, 10, 10, 10);
+    const row = w.addStack();
+    row.layoutHorizontally();
+    row.addSpacer();
+    row.addImage(drawRing(todayPct, String(d.level || "0.00")));
+    row.addSpacer();
+    w.addSpacer(4);
+    const lr = w.addStack();
+    lr.layoutHorizontally();
+    lr.addSpacer();
+    const l = lr.addText("LEVEL");
+    l.font = Font.semiboldSystemFont(11);
+    l.textColor = new Color("#e8e5e2");
+    lr.addSpacer();
+  }
 } catch (err) {
   const t = w.addText("Levels: no connection");
   t.font = Font.regularSystemFont(12);
