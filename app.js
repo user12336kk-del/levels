@@ -451,10 +451,10 @@ function renderProg(S) {
     const lvl = S.lvl;
     let h = '';
 
-    h += '<div class="group"><h2>Level</h2>';
-    h += '<div class="score"><div class="score-num" style="color:' + TEAL + '"><bdi>' + lvl.display + '</bdi></div><div class="score-status">Current Level</div></div>';
-    h += lvlHtml('To Level ' + (lvl.whole + 1), lvl.into + ' / 10000 pts', lvl.pct, TEAL);
-    h += '<div class="caption">مجموع نقاطك من أول يوم بعد الخصومات: <bdi>' + lvl.total + '</bdi> نقطة. كل يوم كامل (100 نقطة) يزوّد الـ Level بتاعك <bdi>0.01</bdi>، والخصومات تنزّله. 100 يوم كامل = Level واحد.</div>';
+    h += '<div class="group"><h2>مستواك</h2>';
+    h += '<div class="score"><div class="score-num" style="color:' + TEAL + '"><bdi>' + lvl.display + '</bdi></div><div class="score-status">المستوى الحالي</div></div>';
+    h += lvlHtml('نحو المستوى ' + (lvl.whole + 1), lvl.into + ' من 10000 نقطة', lvl.pct, TEAL);
+    h += '<div class="caption">مجموع نقاطك من أول يوم بعد الخصومات: <bdi>' + lvl.total + '</bdi> نقطة. كل يوم كامل (100 نقطة) يزوّد مستواك <bdi>0.01</bdi>، والخصومات تنزّله. 100 يوم كامل = مستوى واحد.</div>';
     h += '</div>';
 
     h += '<div class="group"><h2>نقاط آخر 7 أيام</h2>';
@@ -463,7 +463,7 @@ function renderProg(S) {
     h += '<div class="caption">إجمالي الأسبوع بعد الخصومات: <bdi>' + S.week.net + '</bdi> من 700 (مكتسب <bdi>' + S.week.earned + '</bdi> − خصم <bdi>' + S.week.pen + '</bdi>). سلسلة الأيام فوق 80: <bdi>' + S.streak + '</bdi>.</div>';
     h += '</div>';
 
-    h += '<div class="group"><h2>Areas This Week</h2>';
+    h += '<div class="group"><h2>مستوى كل جانب هالأسبوع</h2>';
     const areas = [['religion', 'ديني'], ['sports', 'رياضي'], ['health', 'صحي'], ['culture', 'ثقافي'], ['career', 'وظيفي']];
     for (const [k, label] of areas) {
         const v = S.week.areas[k];
@@ -538,8 +538,8 @@ function rerender() {
     const tb = document.getElementById('tbTodayBar');
     tb.style.width = Math.max(0, Math.min(100, S.todayScore.earned)) + '%';
     tb.style.background = st.color;
-    document.getElementById('tbLevelLabel').textContent = 'Level ' + S.lvl.display;
-    document.getElementById('tbLevelVal').textContent = S.lvl.into + ' / 10000 to Level ' + (S.lvl.whole + 1);
+    document.getElementById('tbLevelLabel').textContent = 'المستوى ' + S.lvl.display;
+    document.getElementById('tbLevelVal').textContent = S.lvl.into + ' من 10000 للمستوى ' + (S.lvl.whole + 1);
     const lb = document.getElementById('tbLevelBar');
     lb.style.width = (S.lvl.pct * 100) + '%';
     lb.style.background = TEAL;
@@ -720,29 +720,67 @@ async function doSync() {
 function widgetScriptText() {
     return `// Levels widget — Scriptable
 const URL = "${sync.rawUrl}";
+
+function bar(pct, hex) {
+  const W = 300, H = 14;
+  const ctx = new DrawContext();
+  ctx.size = new Size(W, H);
+  ctx.opaque = false;
+  ctx.setFillColor(new Color("#e5dcd4"));
+  const bg = new Path();
+  bg.addRoundedRect(new Rect(0, 0, W, H), H / 2, H / 2);
+  ctx.addPath(bg);
+  ctx.fillPath();
+  if (pct > 0) {
+    ctx.setFillColor(new Color(hex));
+    const fg = new Path();
+    fg.addRoundedRect(new Rect(0, 0, Math.max(H, Math.round(W * Math.min(1, pct))), H), H / 2, H / 2);
+    ctx.addPath(fg);
+    ctx.fillPath();
+  }
+  return ctx.getImage();
+}
+
 const w = new ListWidget();
 w.backgroundColor = new Color("#f4efec");
 try {
   const req = new Request(URL);
   req.timeoutInterval = 10;
   const d = await req.loadJSON();
-  const pct = Math.min(1, (d.today || 0) / (d.target || 100));
-  const teal = new Color("#4f8f81"), amber = new Color("#c77f1f"), red = new Color("#ed313e");
-  const col = pct >= 0.8 ? teal : pct >= 0.5 ? amber : red;
-  const a = w.addText("اليوم");
-  a.font = Font.regularSystemFont(11); a.textColor = Color.gray();
-  const b = w.addText(String(d.today || 0) + " / " + String(d.target || 100));
-  b.font = Font.boldSystemFont(26); b.textColor = col;
+  const todayPct = Math.min(1, (d.today || 0) / (d.target || 100));
+  const levelPct = Math.min(1, (d.into || 0) / 10000);
+  const teal = "#4f8f81", amber = "#c77f1f", red = "#ed313e";
+  const todayCol = todayPct >= 0.8 ? teal : todayPct >= 0.5 ? amber : red;
+
+  const r1 = w.addStack();
+  r1.layoutHorizontally();
+  r1.centerAlignContent();
+  const a = r1.addText("Today");
+  a.font = Font.semiboldSystemFont(12); a.textColor = Color.gray();
+  r1.addSpacer();
+  const b = r1.addText(String(d.today || 0) + " / " + String(d.target || 100));
+  b.font = Font.boldSystemFont(12); b.textColor = new Color(todayCol);
+  w.addSpacer(3);
+  w.addImage(bar(todayPct, todayCol));
+
+  w.addSpacer(8);
+
+  const r2 = w.addStack();
+  r2.layoutHorizontally();
+  r2.centerAlignContent();
+  const c = r2.addText("Level");
+  c.font = Font.semiboldSystemFont(12); c.textColor = Color.gray();
+  r2.addSpacer();
+  const e = r2.addText(String(d.level || "0.00"));
+  e.font = Font.boldSystemFont(12); e.textColor = new Color(teal);
+  w.addSpacer(3);
+  w.addImage(bar(levelPct, teal));
+
   w.addSpacer(6);
-  const c = w.addText("Level " + d.level);
-  c.font = Font.boldSystemFont(15); c.textColor = teal;
-  const e = w.addText(String(d.into || 0) + " / 10000 to next Level");
-  e.font = Font.regularSystemFont(10); e.textColor = Color.gray();
-  w.addSpacer(4);
-  const f = w.addText("الأسبوع " + String(d.weekNet || 0) + " / 700");
-  f.font = Font.regularSystemFont(10); f.textColor = Color.gray();
+  const f = w.addText("Week " + String(d.weekNet || 0) + " / 700");
+  f.font = Font.regularSystemFont(9); f.textColor = Color.gray();
 } catch (err) {
-  const t = w.addText("Levels: مفيش اتصال دلوقتي");
+  const t = w.addText("Levels: no connection");
   t.font = Font.regularSystemFont(12); t.textColor = Color.gray();
 }
 w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
