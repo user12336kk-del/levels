@@ -722,19 +722,21 @@ function widgetScriptText() {
 const URL = "${sync.rawUrl}";
 
 function bar(pct, hex) {
-  const W = 300, H = 14;
+  const W = 300, H = 14, PAD = 3;
   const ctx = new DrawContext();
   ctx.size = new Size(W, H);
   ctx.opaque = false;
-  ctx.setFillColor(new Color("#e5dcd4"));
+  ctx.setFillColor(new Color("#e8e3dd"));
   const bg = new Path();
   bg.addRoundedRect(new Rect(0, 0, W, H), H / 2, H / 2);
   ctx.addPath(bg);
   ctx.fillPath();
   if (pct > 0) {
+    const iw = W - PAD * 2, ih = H - PAD * 2;
+    const fw = Math.max(ih, Math.round(iw * Math.min(1, pct)));
     ctx.setFillColor(new Color(hex));
     const fg = new Path();
-    fg.addRoundedRect(new Rect(0, 0, Math.max(H, Math.round(W * Math.min(1, pct))), H), H / 2, H / 2);
+    fg.addRoundedRect(new Rect(PAD, PAD, fw, ih), ih / 2, ih / 2);
     ctx.addPath(fg);
     ctx.fillPath();
   }
@@ -752,27 +754,21 @@ try {
   const teal = "#4f8f81", amber = "#c77f1f", red = "#ed313e";
   const todayCol = todayPct >= 0.8 ? teal : todayPct >= 0.5 ? amber : red;
 
-  const r1 = w.addStack();
-  r1.layoutHorizontally();
-  r1.centerAlignContent();
-  const a = r1.addText("Today");
-  a.font = Font.semiboldSystemFont(12); a.textColor = Color.gray();
-  r1.addSpacer();
-  const b = r1.addText(String(d.today || 0) + " / " + String(d.target || 100));
-  b.font = Font.boldSystemFont(12); b.textColor = new Color(todayCol);
+  const a = w.addText("TODAY");
+  a.font = Font.semiboldSystemFont(10); a.textColor = Color.gray();
+  w.addSpacer(1);
+  const b = w.addText(String(d.today || 0) + " / " + String(d.target || 100));
+  b.font = Font.boldSystemFont(17); b.textColor = new Color(todayCol);
   w.addSpacer(3);
   w.addImage(bar(todayPct, todayCol));
 
-  w.addSpacer(8);
+  w.addSpacer(9);
 
-  const r2 = w.addStack();
-  r2.layoutHorizontally();
-  r2.centerAlignContent();
-  const c = r2.addText("Level");
-  c.font = Font.semiboldSystemFont(12); c.textColor = Color.gray();
-  r2.addSpacer();
-  const e = r2.addText(String(d.level || "0.00"));
-  e.font = Font.boldSystemFont(12); e.textColor = new Color(teal);
+  const c = w.addText("LEVEL");
+  c.font = Font.semiboldSystemFont(10); c.textColor = Color.gray();
+  w.addSpacer(1);
+  const e = w.addText(String(d.level || "0.00"));
+  e.font = Font.boldSystemFont(17); e.textColor = new Color(teal);
   w.addSpacer(3);
   w.addImage(bar(levelPct, teal));
 
