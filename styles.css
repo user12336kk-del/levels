@@ -115,3 +115,7 @@ h1 { font-size: 28px; font-weight: 500; margin: 8px 0 2px; letter-spacing: -0.02
 .saved ol { margin: 6px 0; padding-inline-start: 22px; }
 
 .closing { margin-top: 36px; font-size: 12px; color: var(--ink2); border-top: 1px solid var(--hairline); padding-top: 14px; }
+
+.input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(60,45,35,.18);background:#fff;font-size:15px;margin:8px 0;box-sizing:border-box;font-family:inherit}
+.input:focus{outline:2px solid rgba(79,143,129,.5);border-color:transparent}
+.scriptbox{min-height:240px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;direction:ltr;text-align:left;resize:vertical}

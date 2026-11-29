@@ -74,6 +74,7 @@ function save(key, val) {
 
 let profile = Object.assign({}, DEFAULT_PROFILE, load('lt-profile.v1', {}));
 let gym = load('lt-gym.v1', {});
+let sync = Object.assign({ token: '', gistId: '', rawUrl: '', lastSync: '', lastError: '' }, load('lt-sync.v1', {}));
 
 const TODAY = new Date();
 function dayId(d) {
@@ -485,6 +486,23 @@ function renderProg(S) {
     h += taskHtml('دقائق المشروع', '', '', stepperHtml('t:pjT', profile.pjT, 'دقيقة'));
     h += '</div>';
 
+    h += '<div class="group"><h2>ويدجت الشاشة الرئيسية</h2>';
+    if (!sync.token) {
+        h += '<p style="color:var(--ink2)">عشان ويدجت الآيفون يعرض أرقامك، التطبيق بيحفظ ملخص يومك في Gist سري على حسابك في GitHub. الصق التوكن هنا مرة واحدة، وهيتخزن على جهازك بس:</p>';
+        h += '<input type="password" id="syncToken" class="input" dir="ltr" placeholder="ghp_..." autocomplete="off">';
+        h += '<button type="button" class="btn btn-primary" data-act="savetoken">احفظ التوكن وابدأ المزامنة</button>';
+    } else {
+        h += '<div class="caption" id="syncStatus">' + (sync.lastError ? 'خطأ في المزامنة: ' + esc(sync.lastError) : sync.lastSync ? 'المزامنة شغالة.' : 'جاهز للمزامنة.') + '</div>';
+        if (sync.rawUrl) {
+            h += '<button type="button" class="btn btn-primary" data-act="copyscript">انسخ سكريبت الويدجت</button>';
+            h += '<div class="caption" id="copyStatus"></div>';
+            h += '<div id="scriptBoxWrap"></div>';
+        }
+        h += '<button type="button" class="btn btn-secondary" data-act="cleartoken">امسح التوكن</button>';
+    }
+    h += '<div class="caption">اللي بيتبعت لحسابك على GitHub هو الملخص بس (نقاط النهاردة، المستوى، الأسبوع). التفاصيل الكاملة تفضل على جهازك، ومحدش يقدر يشوف الملخص غير اللي معاه لينك الويدجت.</div>';
+    h += '</div>';
+
     return h;
 }
 
@@ -539,6 +557,7 @@ function handleAct(act, id, el) {
         } else {
             setDay(TODAY, { [id]: !L[id] });
         }
+        queueSync();
         rerender();
     } else if (act === 'inc' || act === 'dec') {
         const dir = act === 'inc' ? 1 : -1;
@@ -547,6 +566,7 @@ function handleAct(act, id, el) {
             const def = TARGET_DEFS[k];
             profile[k] = Math.round(Math.max(def.min, Math.min(def.max, profile[k] + dir * def.step)) * 10) / 10;
             save('lt-profile.v1', profile);
+            queueSync();
         } else if (id.startsWith('kg:')) {
             const exId = id.slice(3);
             const def = Object.values(PLAN).flat().find(d => d.id === exId);
@@ -566,6 +586,7 @@ function handleAct(act, id, el) {
             const next = Math.round(Math.max(def.min, Math.min(def.max, cur + dir * def.step)) * 10) / 10;
             setDay(TODAY, { [def.field]: next });
         }
+        queueSync();
         rerender();
     } else if (act === 'goto') {
         switchTab(id);
@@ -584,7 +605,34 @@ function handleAct(act, id, el) {
         const deload = isDeload(TODAY, profile.start || dayId(TODAY));
         setDay(TODAY, { wk: { day, ex: exLog } });
         savedNotes = applySession(day, exLog, deload);
+        queueSync();
         rerender();
+    } else if (act === 'savetoken') {
+        const inp = document.getElementById('syncToken');
+        const t = inp ? inp.value.trim() : '';
+        if (t.length < 10) { if (inp) inp.focus(); return; }
+        sync.token = t;
+        sync.gistId = '';
+        sync.rawUrl = '';
+        sync.lastError = '';
+        save('lt-sync.v1', sync);
+        rerender();
+        setSyncStatus('بيحفظ نسخة للويدجت...');
+        doSync();
+    } else if (act === 'cleartoken') {
+        sync = { token: '', gistId: '', rawUrl: '', lastSync: '', lastError: '' };
+        save('lt-sync.v1', sync);
+        rerender();
+    } else if (act === 'copyscript') {
+        const txt = widgetScriptText();
+        const showFallback = () => {
+            const wrap = document.getElementById('scriptBoxWrap');
+            if (wrap) wrap.innerHTML = '<textarea class="input scriptbox" dir="ltr" readonly>' + esc(txt) + '</textarea><div class="caption">حدّد الكود كله وانسخه يدوي.</div>';
+        };
+        const cs = document.getElementById('copyStatus');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => { if (cs) cs.textContent = 'اتنسخ! الصقه في Scriptable.'; }).catch(showFallback);
+        } else { showFallback(); }
     }
 }
 
@@ -595,6 +643,109 @@ function switchTab(tab) {
         document.getElementById('tab-' + t).hidden = t !== tab;
     }
     window.scrollTo(0, 0);
+}
+
+// ---------- gist sync (widget) ----------
+
+function setSyncStatus(msg, isErr) {
+    const el = document.getElementById('syncStatus');
+    if (el) { el.textContent = msg; el.style.color = isErr ? '#ed313e' : 'var(--ink2)'; }
+}
+
+let syncTimer = null;
+function queueSync() {
+    if (!sync.token) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(doSync, 1500);
+}
+
+async function doSync() {
+    if (!sync.token) return;
+    setSyncStatus('بيحفظ نسخة للويدجت...');
+    try {
+        const S = computeAll();
+        const payload = {
+            app: 'Levels',
+            date: arDate(TODAY),
+            today: S.todayScore.earned,
+            target: 100,
+            level: S.lvl.display,
+            into: S.lvl.into,
+            weekNet: S.week.net,
+            streak: S.streak,
+            updatedAt: new Date().toISOString()
+        };
+        const content = JSON.stringify(payload);
+        const headers = {
+            'Authorization': 'Bearer ' + sync.token,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+        };
+        let res = null;
+        if (sync.gistId) {
+            res = await fetch('https://api.github.com/gists/' + sync.gistId, {
+                method: 'PATCH', headers: headers,
+                body: JSON.stringify({ files: { 'levels.json': { content: content } } })
+            });
+            if (res.status === 404) { sync.gistId = ''; res = null; }
+        }
+        if (!sync.gistId) {
+            res = await fetch('https://api.github.com/gists', {
+                method: 'POST', headers: headers,
+                body: JSON.stringify({ description: 'Levels widget data', public: false, files: { 'levels.json': { content: content } } })
+            });
+        }
+        if (!res.ok) {
+            if (res.status === 401) throw new Error('التوكن مش مقبول (401). اتأكد إنك نسخته كامل وإن صلاحية gist متعلم عليها.');
+            if (res.status === 403) throw new Error('GitHub رفض (403). التوكن محتاج صلاحية gist.');
+            throw new Error('GitHub رد برقم ' + res.status);
+        }
+        const g = await res.json();
+        sync.gistId = g.id;
+        sync.rawUrl = 'https://gist.githubusercontent.com/' + g.owner.login + '/' + g.id + '/raw/levels.json';
+        sync.lastSync = new Date().toISOString();
+        sync.lastError = '';
+        save('lt-sync.v1', sync);
+        setSyncStatus('آخر مزامنة: ' + new Date().toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }));
+    } catch (e) {
+        sync.lastError = String((e && e.message) || e);
+        save('lt-sync.v1', sync);
+        setSyncStatus('خطأ في المزامنة: ' + sync.lastError, true);
+    }
+}
+
+function widgetScriptText() {
+    return `// Levels widget — Scriptable
+const URL = "${sync.rawUrl}";
+const w = new ListWidget();
+w.backgroundColor = new Color("#f4efec");
+try {
+  const req = new Request(URL);
+  req.timeoutInterval = 10;
+  const d = await req.loadJSON();
+  const pct = Math.min(1, (d.today || 0) / (d.target || 100));
+  const teal = new Color("#4f8f81"), amber = new Color("#c77f1f"), red = new Color("#ed313e");
+  const col = pct >= 0.8 ? teal : pct >= 0.5 ? amber : red;
+  const a = w.addText("اليوم");
+  a.font = Font.regularSystemFont(11); a.textColor = Color.gray();
+  const b = w.addText(String(d.today || 0) + " / " + String(d.target || 100));
+  b.font = Font.boldSystemFont(26); b.textColor = col;
+  w.addSpacer(6);
+  const c = w.addText("المستوى " + d.level);
+  c.font = Font.boldSystemFont(15); c.textColor = teal;
+  const e = w.addText(String(d.into || 0) + " من 10000 للمستوى الجاي");
+  e.font = Font.regularSystemFont(10); e.textColor = Color.gray();
+  w.addSpacer(4);
+  const f = w.addText("الأسبوع " + String(d.weekNet || 0) + " / 700");
+  f.font = Font.regularSystemFont(10); f.textColor = Color.gray();
+} catch (err) {
+  const t = w.addText("Levels: مفيش اتصال دلوقتي");
+  t.font = Font.regularSystemFont(12); t.textColor = Color.gray();
+}
+w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+Script.setWidget(w);
+Script.complete();
+`;
 }
 
 document.addEventListener('click', (ev) => {
