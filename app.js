@@ -1104,7 +1104,8 @@ document.addEventListener('click', (ev) => {
 document.getElementById('todayDate').textContent = arDate(TODAY);
 rerender();
 pullReminders();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullReminders(); });
+queueSync();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { pullReminders(); queueSync(); } });
 
 if ('serviceWorker' in navigator) {
     // Auto-reload once when a new service worker takes over, so updates
