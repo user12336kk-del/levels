@@ -1,5 +1,5 @@
 'use strict';
-var CACHE = 'levels-v10';
+var CACHE = 'levels-v11';
 var ASSETS = [
   './',
   './index.html',

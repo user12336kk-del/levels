@@ -41,6 +41,7 @@ const PTS = {
     azkarS: { p: 3, n: 2 }, azkarM: { p: 3, n: 2 },
     hadith: { p: 2, n: 1 }, wird: { p: 2, n: 1 },
     rawatib: { p: 2, n: 1 },
+    notToday: { p: 0, n: 40 },
     workout: { p: 14, n: 7 }, walkGym: { p: 6, n: 3 }, walkRest: { p: 20, n: 10 },
     cal: { p: 8, n: 4 }, pro: { p: 8, n: 4 }, weight: { p: 4, n: 2 },
     en: { p: 10, n: 5 }, de: { p: 10, n: 5 },
@@ -153,6 +154,7 @@ function scoreDay(log, date) {
     else if ((L.pj || 0) >= profile.pjT / 2) career += PTS.pj.p / 2;
     if (ended && (L.pj || 0) < profile.pjT / 2) pen += PTS.pj.n;
 
+    if (!L.nt && ended) pen += PTS.notToday.n;
     const earned = religion + sports + health + culture + career;
     return { net: earned - pen, earned, pen, religion, sports, health, culture, career };
 }
@@ -261,6 +263,11 @@ function renderToday(S) {
     h += lvlHtml('الأسبوع (بعد الخصومات)', S.week.net + ' من 700', Math.max(0, S.week.net) / 700, wst.color);
     h += '<div class="caption">خصومات الأسبوع حتى الآن: <bdi>' + S.week.pen + '</bdi> نقطة. الخصم بيتحسب بعد ما اليوم يخلص، فلسّه قدامك فرصة تكمّل مهام النهاردة.</div>';
     if (S.streak > 0) h += '<div class="caption">سلسلة الأيام فوق 80 نقطة: <bdi>' + S.streak + '</bdi> ' + (S.streak === 1 ? 'يوم' : 'أيام') + '.</div>';
+    h += '</div>';
+
+    h += '<div class="group"><h2>العمل اليومي</h2>';
+    h += taskHtml('not today', '', '', '<div class="chips">' + chipHtml('nt', 'not today', !!L.nt) + '</div>');
+    h += '<div class="caption">لازم تعلّم عليها كل يوم. لو معلّمتهاش، بيتخصم <bdi>40</bdi> نقطة بعد ما اليوم يخلص (مفيش نقاط زيادة لو علّمتها).</div>';
     h += '</div>';
 
     h += '<div class="group"><h2>الجانب الديني</h2>';
