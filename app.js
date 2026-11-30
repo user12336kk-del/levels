@@ -733,16 +733,26 @@ async function doSync() {
 
 // ---------- reminders two-way (via gist) ----------
 
-const REM_ITEMS = [['pr0', PRAYERS[0]], ['pr1', PRAYERS[1]], ['pr2', PRAYERS[2]], ['pr3', PRAYERS[3]], ['pr4', PRAYERS[4]],
-    ['as', 'أذكار الصباح'], ['am', 'أذكار المساء'], ['ha', 'حديث اليوم'], ['wi', 'الورد'], ['sr', 'السنن الرواتب'], ['nt', 'not today']];
-
-function isDone(L, id) {
-    if (id.startsWith('pr')) return !!(L.pr && L.pr[Number(id.slice(2))]);
-    return !!L[id];
+function remItems() {
+    const L = getLog(TODAY) || {};
+    const gymDay = GYM_DAY[TODAY.getDay()];
+    const walkT = gymDay ? 30 : 45;
+    const items = [];
+    PRAYERS.forEach(function (p, i) { items.push({ id: 'pr' + i, t: p, done: !!(L.pr && L.pr[i]) }); });
+    items.push({ id: 'as', t: 'أذكار الصباح', done: !!L.as });
+    items.push({ id: 'am', t: 'أذكار المساء', done: !!L.am });
+    items.push({ id: 'ha', t: 'حديث اليوم', done: !!L.ha });
+    items.push({ id: 'wi', t: 'الورد', done: !!L.wi });
+    items.push({ id: 'sr', t: 'السنن الرواتب', done: !!L.sr });
+    items.push({ id: 'nt', t: 'not today', done: !!L.nt });
+    if (gymDay) items.push({ id: 'gym', t: 'تمرين الجيم (سجّله من تطبيق Levels)', done: workoutFraction(L, gymDay) >= 1 });
+    items.push({ id: 'walk', t: 'مشي ' + walkT + ' دقيقة', done: (L.walk || 0) >= walkT, target: walkT });
+    items.push({ id: 'en', t: 'إنجليزي ' + profile.enT + ' دقيقة', done: (L.en || 0) >= profile.enT, target: profile.enT });
+    items.push({ id: 'de', t: 'ألماني ' + profile.deT + ' دقيقة', done: (L.de || 0) >= profile.deT, target: profile.deT });
+    return items;
 }
 function taskList() {
-    const L = getLog(TODAY) || {};
-    return REM_ITEMS.map(function (x) { return { id: x[0], t: x[1], done: isDone(L, x[0]) }; });
+    return remItems().map(function (x) { return { id: x.id, t: x.t, done: x.done }; });
 }
 
 let pulling = false;
@@ -766,9 +776,13 @@ async function pullReminders() {
         const patch = {};
         let pr = (L.pr || [false, false, false, false, false]).slice();
         let changed = false;
+        const items = remItems();
         for (const id of d.done) {
-            if (!REM_ITEMS.some(function (x) { return x[0] === id; }) || isDone(L, id)) continue;
-            if (id.startsWith('pr')) pr[Number(id.slice(2))] = true; else patch[id] = true;
+            const it = items.find(function (x) { return x.id === id; });
+            if (!it || it.done || id === 'gym') continue;
+            if (id.startsWith('pr')) pr[Number(id.slice(2))] = true;
+            else if (it.target) patch[id] = Math.max(L[id] || 0, it.target);
+            else patch[id] = true;
             changed = true;
         }
         if (changed) {
