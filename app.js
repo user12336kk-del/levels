@@ -744,8 +744,28 @@ function bar(pct) {
   return ctx.getImage();
 }
 
+function thickBar(pct) {
+  const W = 300, H = 24;
+  const ctx = new DrawContext();
+  ctx.size = new Size(W, H);
+  ctx.opaque = false;
+  ctx.setFillColor(new Color("#ffffff", 0.22));
+  const bg = new Path();
+  bg.addRoundedRect(new Rect(0, 0, W, H), H / 2, H / 2);
+  ctx.addPath(bg);
+  ctx.fillPath();
+  if (pct > 0) {
+    ctx.setFillColor(new Color("#ffffff"));
+    const fg = new Path();
+    fg.addRoundedRect(new Rect(0, 0, Math.max(H, Math.round(W * Math.min(1, pct))), H), H / 2, H / 2);
+    ctx.addPath(fg);
+    ctx.fillPath();
+  }
+  return ctx.getImage();
+}
+
 function ring(pct, text) {
-  const S = 240, cx = S / 2, cy = S / 2, r = 92, lw = 14;
+  const S = 240, cx = S / 2, cy = S / 2, r = 90, lw = 18;
   const ctx = new DrawContext();
   ctx.size = new Size(S, S);
   ctx.opaque = false;
@@ -770,8 +790,8 @@ function ring(pct, text) {
     ctx.strokePath();
   }
   ctx.setTextColor(new Color("#ffffff"));
-  ctx.setFont(Font.boldSystemFont(46));
-  ctx.drawTextInRect(text, new Rect(0, cy - 26, S, 52));
+  ctx.setFont(Font.boldSystemFont(54));
+  ctx.drawTextInRect(text, new Rect(0, cy - 30, S, 60));
   return ctx.getImage();
 }
 
@@ -811,17 +831,17 @@ try {
     w.addImage(ring(todayPct, String(d.today || 0)));
   } else if (family === "accessoryRectangular") {
     const t1 = w.addText("Today " + String(d.today || 0) + "/" + String(d.target || 100));
-    t1.font = Font.semiboldSystemFont(11); t1.textColor = Color.white();
-    w.addSpacer(2);
-    w.addImage(bar(todayPct));
-    w.addSpacer(5);
+    t1.font = Font.boldSystemFont(15); t1.textColor = Color.white();
+    w.addSpacer(3);
+    w.addImage(thickBar(todayPct));
+    w.addSpacer(6);
     const t2 = w.addText("Level " + String(d.level || "0.00"));
-    t2.font = Font.semiboldSystemFont(11); t2.textColor = Color.white();
-    w.addSpacer(2);
-    w.addImage(bar(levelPct));
+    t2.font = Font.boldSystemFont(15); t2.textColor = Color.white();
+    w.addSpacer(3);
+    w.addImage(thickBar(levelPct));
   } else if (family === "accessoryInline") {
     const t = w.addText(String(d.today || 0) + "/100 · Lv " + String(d.level || "0.00"));
-    t.font = Font.regularSystemFont(13); t.textColor = Color.white();
+    t.font = Font.semiboldSystemFont(14); t.textColor = Color.white();
   } else {
     w.backgroundColor = new Color("#1c1c1e");
     w.setPadding(14, 16, 14, 16);
