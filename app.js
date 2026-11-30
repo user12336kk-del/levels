@@ -787,6 +787,15 @@ function remScriptText() {
 'const GIST = "' + sync.gistId + '";\n' +
 'const LIST = "Levels";\n' +
 '\n' +
+'async function show(title, body) {\n' +
+'  console.log(title + ": " + body);\n' +
+'  if (config.runsInApp) {\n' +
+'    const a = new Alert(); a.title = title; a.message = body; a.addAction("OK"); await a.present();\n' +
+'  } else {\n' +
+'    const n = new Notification(); n.title = title; n.body = body; await n.schedule();\n' +
+'  }\n' +
+'}\n' +
+'\n' +
 'async function api(method, body) {\n' +
 '  const r = new Request("https://api.github.com/gists/" + GIST);\n' +
 '  r.method = method;\n' +
@@ -795,46 +804,63 @@ function remScriptText() {
 '  return await r.loadJSON();\n' +
 '}\n' +
 '\n' +
-'const g = await api("GET");\n' +
-'const d = JSON.parse(g.files["levels.json"].content);\n' +
-'const today = d.dayId;\n' +
-'const tasks = d.tasks || [];\n' +
-'if (!today || tasks.length === 0) { throw new Error("Open the Levels app once, then run again."); }\n' +
+'try {\n' +
+'  console.log("Levels Reminders: start");\n' +
+'  const g = await api("GET");\n' +
+'  if (!g.files || !g.files["levels.json"]) { throw new Error("Gist not readable: " + (g.message || "unknown")); }\n' +
+'  const d = JSON.parse(g.files["levels.json"].content);\n' +
+'  const today = d.dayId;\n' +
+'  const tasks = d.tasks || [];\n' +
+'  if (!today || tasks.length === 0) { throw new Error("Open the Levels app once, then run again."); }\n' +
+'  console.log("Got " + tasks.length + " tasks for " + today);\n' +
 '\n' +
-'let cal = null;\n' +
-'try { cal = await Calendar.forRemindersByTitle(LIST); } catch (e) { cal = null; }\n' +
-'if (!cal) {\n' +
-'  try { cal = Calendar.createForReminders(LIST); if (cal && cal.then) cal = await cal; } catch (e) { cal = null; }\n' +
-'}\n' +
-'if (!cal) { cal = await Calendar.defaultForReminders(); }\n' +
-'\n' +
-'const all = await Reminder.all([cal]);\n' +
-'const mine = all.filter(function (r) { return (r.notes || "").indexOf("levels:") === 0; });\n' +
-'for (const r of mine) {\n' +
-'  if ((r.notes || "").indexOf("levels:" + today + ":") !== 0) { r.remove(); }\n' +
-'}\n' +
-'\n' +
-'const done = [];\n' +
-'for (const t of tasks) {\n' +
-'  const tag = "levels:" + today + ":" + t.id;\n' +
-'  let r = mine.find(function (x) { return x.notes === tag; });\n' +
-'  if (!r) {\n' +
-'    r = new Reminder();\n' +
-'    r.calendar = cal;\n' +
-'    r.title = t.t;\n' +
-'    r.notes = tag;\n' +
-'    r.dueDate = new Date();\n' +
-'    r.dueDateIncludesTime = false;\n' +
-'    r.isCompleted = !!t.done;\n' +
-'    r.save();\n' +
-'  } else if (t.done && !r.isCompleted) {\n' +
-'    r.isCompleted = true;\n' +
-'    r.save();\n' +
+'  let cal = null;\n' +
+'  let listName = LIST;\n' +
+'  try { cal = await Calendar.forRemindersByTitle(LIST); } catch (e) { cal = null; }\n' +
+'  if (!cal) {\n' +
+'    try { cal = Calendar.createForReminders(LIST); if (cal && cal.then) cal = await cal; } catch (e) { cal = null; }\n' +
 '  }\n' +
-'  if (r.isCompleted || t.done) done.push(t.id);\n' +
-'}\n' +
+'  if (!cal) { cal = await Calendar.defaultForReminders(); listName = cal.title + " (default list)"; }\n' +
+'  console.log("List: " + listName + " | modifiable: " + cal.allowsContentModifications);\n' +
 '\n' +
-'await api("PATCH", { files: { "reminders.json": { content: JSON.stringify({ date: today, done: done, updatedAt: new Date().toISOString() }) } } });\n' +
+'  const all = await Reminder.all([cal]);\n' +
+'  const mine = all.filter(function (r) { return (r.notes || "").indexOf("levels:") === 0; });\n' +
+'  let removed = 0, added = 0, ticked = 0, saveErr = "";\n' +
+'  for (const r of mine) {\n' +
+'    if ((r.notes || "").indexOf("levels:" + today + ":") !== 0) { r.remove(); removed++; }\n' +
+'  }\n' +
+'\n' +
+'  const done = [];\n' +
+'  for (const t of tasks) {\n' +
+'    const tag = "levels:" + today + ":" + t.id;\n' +
+'    let r = mine.find(function (x) { return x.notes === tag; });\n' +
+'    if (!r) {\n' +
+'      r = new Reminder();\n' +
+'      r.calendar = cal;\n' +
+'      r.title = t.t;\n' +
+'      r.notes = tag;\n' +
+'      r.dueDate = new Date();\n' +
+'      r.dueDateIncludesTime = false;\n' +
+'      r.isCompleted = !!t.done;\n' +
+'      try { r.save(); added++; } catch (e) { saveErr = String(e); console.log("save failed: " + saveErr); }\n' +
+'    } else if (t.done && !r.isCompleted) {\n' +
+'      r.isCompleted = true;\n' +
+'      r.save();\n' +
+'      ticked++;\n' +
+'    }\n' +
+'    if (r.isCompleted || t.done) done.push(t.id);\n' +
+'  }\n' +
+'\n' +
+'  const check = (await Reminder.all([cal])).filter(function (x) { return (x.notes || "").indexOf("levels:" + today + ":") === 0; }).length;\n' +
+'  console.log("Reminders found in list after save: " + check);\n' +
+'  if (added > 0 && check === 0) { throw new Error("Saved " + added + " but none found in list " + listName + ". Check Settings > Scriptable > Reminders access." + (saveErr ? " " + saveErr : "")); }\n' +
+'  if (saveErr && added === 0) { throw new Error("Could not create reminders: " + saveErr + ". Allow Reminders access for Scriptable in iPhone Settings."); }\n' +
+'  const res = await api("PATCH", { files: { "reminders.json": { content: JSON.stringify({ date: today, done: done, updatedAt: new Date().toISOString() }) } } });\n' +
+'  if (res && res.message) { throw new Error("Could not save to gist: " + res.message); }\n' +
+'  await show("Levels Reminders OK", "List: " + listName + "\\nAdded " + added + ", ticked " + ticked + ", removed old " + removed + "\\nIn list now: " + check + "\\nTasks read: " + tasks.length + " | done today: " + done.length);\n' +
+'} catch (e) {\n' +
+'  await show("Levels Reminders FAILED", String((e && e.message) || e));\n' +
+'}\n' +
 'Script.complete();\n';
 }
 
