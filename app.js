@@ -795,7 +795,7 @@ async function pullReminders() {
             queueSync();
         }
     } catch (e) { /* offline: try again later */ }
-    pulling = false;
+    finally { pulling = false; }
 }
 
 function remScriptText() {
@@ -1010,7 +1010,7 @@ function addItem(w, iconName, numberText, labelText, pct) {
 
 const w = new ListWidget();
 try {
-  const req = new Request(URL);
+  const req = new Request(URL + "?t=" + Date.now());
   req.timeoutInterval = 10;
   const d = await req.loadJSON();
   const todayPct = Math.min(1, (d.today || 0) / (d.target || 100));
@@ -1050,7 +1050,7 @@ try {
   t.font = Font.regularSystemFont(12);
   t.textColor = new Color("#e8e5e2");
 }
-w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
 Script.setWidget(w);
 Script.complete();
 `;
@@ -1115,7 +1115,7 @@ function drawRing(pct, text) {
 
 const w = new ListWidget();
 try {
-  const req = new Request(URL);
+  const req = new Request(URL + "?t=" + Date.now());
   req.timeoutInterval = 10;
   const d = await req.loadJSON();
   const todayPct = Math.min(1, (d.today || 0) / (d.target || 100));
@@ -1158,7 +1158,7 @@ try {
   t.font = Font.regularSystemFont(12);
   t.textColor = new Color("#e8e5e2");
 }
-w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
 Script.setWidget(w);
 Script.complete();
 `;
