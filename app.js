@@ -745,7 +745,7 @@ function bar(pct) {
 }
 
 function thickBar(pct) {
-  const W = 300, H = 24;
+  const W = 300, H = 20;
   const ctx = new DrawContext();
   ctx.size = new Size(W, H);
   ctx.opaque = false;
@@ -830,15 +830,18 @@ try {
   if (family === "accessoryCircular") {
     w.addImage(ring(todayPct, String(d.today || 0)));
   } else if (family === "accessoryRectangular") {
+    w.setPadding(0, 0, 0, 0);
     const t1 = w.addText("Today " + String(d.today || 0) + "/" + String(d.target || 100));
-    t1.font = Font.boldSystemFont(15); t1.textColor = Color.white();
-    w.addSpacer(3);
-    w.addImage(thickBar(todayPct));
-    w.addSpacer(6);
+    t1.font = Font.boldSystemFont(14); t1.textColor = Color.white();
+    w.addSpacer(2);
+    const b1 = w.addImage(thickBar(todayPct));
+    b1.resizable = true; b1.imageSize = new Size(150, 10);
+    w.addSpacer(5);
     const t2 = w.addText("Level " + String(d.level || "0.00"));
-    t2.font = Font.boldSystemFont(15); t2.textColor = Color.white();
-    w.addSpacer(3);
-    w.addImage(thickBar(levelPct));
+    t2.font = Font.boldSystemFont(14); t2.textColor = Color.white();
+    w.addSpacer(2);
+    const b2 = w.addImage(thickBar(levelPct));
+    b2.resizable = true; b2.imageSize = new Size(150, 10);
   } else if (family === "accessoryInline") {
     const t = w.addText(String(d.today || 0) + "/100 · Lv " + String(d.level || "0.00"));
     t.font = Font.semiboldSystemFont(14); t.textColor = Color.white();
