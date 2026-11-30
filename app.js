@@ -509,6 +509,8 @@ function renderProg(S) {
             h += '<div class="caption">كل زرار بيعمل سكربت مختلف: الأول ويدجت شرائط (Today Progress + Level)، والتاني حلقة Level دائرية. اعمل سكربتين في Scriptable وسمّهم زي المكتوب. نفس السكربت بيغير شكله لوحده حسب المكان: الشاشة الرئيسية (صغير/وسط) أو شاشة القفل (دائري أو مستطيل).</div>';
             h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="rem">انسخ سكريبت التذكيرات — سمّه Levels Reminders</button>';
             h += '<div class="caption">بينزّل مهام النهاردة (الصلوات والأذكار والحديث والورد والسنن و not today) في قائمة اسمها Levels في تطبيق التذكيرات، ولما تعلّم عليها وتشغّل السكريبت (أو الأوتوميشن) بتتعلّم هنا. السكريبت ده فيه التوكن بتاعك جواه، فمتشاركوش مع حد.</div>';
+            h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="act">انسخ سكريبت سجل النشاط — سمّه Levels Activity</button>';
+            h += '<div class="caption">ويدجت كبير (أو وسط) بيعرض آخر 28 يوم: الدين (أخضر لما تجيب نقاطه كاملة 20)، المشي (أزرق لما تكمل هدف المشي)، الثقافي (برتقاني لما تكمل الإنجليزي والألماني).</div>';
             h += '<div class="caption" id="copyStatus"></div>';
             h += '<div id="scriptBoxWrap"></div>';
         }
@@ -638,7 +640,7 @@ function handleAct(act, id, el) {
         save('lt-sync.v1', sync);
         rerender();
     } else if (act === 'copyscript') {
-        const txt = id === 'ring' ? ringScriptText() : id === 'rem' ? remScriptText() : widgetScriptText();
+        const txt = id === 'ring' ? ringScriptText() : id === 'rem' ? remScriptText() : id === 'act' ? activityScriptText() : widgetScriptText();
         const showFallback = () => {
             const wrap = document.getElementById('scriptBoxWrap');
             if (wrap) wrap.innerHTML = '<textarea class="input scriptbox" dir="ltr" readonly>' + esc(txt) + '</textarea><div class="caption">حدّد الكود كله وانسخه يدوي.</div>';
@@ -689,6 +691,7 @@ async function doSync() {
             streak: S.streak,
             dayId: dayId(TODAY),
             tasks: taskList(),
+            hist: { rows: histRows() },
             updatedAt: new Date().toISOString()
         };
         const content = JSON.stringify(payload);
@@ -876,6 +879,33 @@ function remScriptText() {
 '  await show("Levels Reminders FAILED", String((e && e.message) || e));\n' +
 '}\n' +
 'Script.complete();\n';
+}
+
+
+// ---------- activity log widget ----------
+
+const ACT_SCRIPT_SRC = "// Levels Activity Log widget \u2014 Scriptable\nconst URL = \"__URL__\";\nconst family = config.widgetFamily || \"large\";\nconst BG = new Color(\"#161618\");\nconst GREY = new Color(\"#ffffff\", 0.16);\nconst DIM = new Color(\"#ffffff\", 0.6);\n\nfunction rr(ctx, x, y, w, h, r, color) {\n  ctx.setFillColor(color);\n  const p = new Path();\n  p.addRoundedRect(new Rect(x, y, w, h), r, r);\n  ctx.addPath(p);\n  ctx.fillPath();\n}\nfunction txt(ctx, s, x, y, w, size, bold, color, right) {\n  ctx.setFont(bold ? Font.boldSystemFont(size) : Font.systemFont(size));\n  ctx.setTextColor(color);\n  if (right) ctx.setTextAlignedRight(); else ctx.setTextAlignedLeft();\n  ctx.drawTextInRect(s, new Rect(x, y, w, size + 8));\n}\nfunction count(days) { return days.split(\"\").filter(function (c) { return c === \"1\"; }).length; }\n\nfunction drawLarge(rows, doneToday) {\n  const W = 364, H = 382, P = 20;\n  const ctx = new DrawContext();\n  ctx.size = new Size(W, H);\n  ctx.opaque = true;\n  ctx.setFillColor(BG);\n  ctx.fillRect(new Rect(0, 0, W, H));\n  txt(ctx, \"Activity Log\", P, 18, 200, 15, true, Color.white(), false);\n  txt(ctx, \"4 weeks\", W - P - 100, 18, 100, 14, false, DIM, true);\n  txt(ctx, \"Last 28 days\", P, 52, W - 2 * P, 34, true, Color.white(), false);\n  const cols = 14, gap = 5, dh = 13;\n  const dw = (W - 2 * P - (cols - 1) * gap) / cols;\n  let y = 122;\n  for (const r of rows) {\n    txt(ctx, r.t, P, y, 220, 15, false, Color.white(), false);\n    txt(ctx, count(r.days) + \" days\", W - P - 120, y, 120, 14, false, DIM, true);\n    const col = new Color(r.c);\n    for (let i = 0; i < 28; i++) {\n      const cx = P + (i % cols) * (dw + gap);\n      const cy = y + 26 + Math.floor(i / cols) * (dh + gap);\n      rr(ctx, cx, cy, dw, dh, 4, r.days[i] === \"1\" ? col : GREY);\n    }\n    y += 72;\n  }\n  txt(ctx, \"Today \u00b7 \" + doneToday + \" / \" + rows.length + \" activities\", P, H - 32, W - 2 * P, 12, false, DIM, false);\n  return ctx.getImage();\n}\n\nfunction drawMedium(rows, doneToday) {\n  const W = 364, H = 170, P = 18;\n  const ctx = new DrawContext();\n  ctx.size = new Size(W, H);\n  ctx.opaque = true;\n  ctx.setFillColor(BG);\n  ctx.fillRect(new Rect(0, 0, W, H));\n  txt(ctx, \"Activity Log\", P, 12, 200, 14, true, Color.white(), false);\n  txt(ctx, \"Today \" + doneToday + \"/\" + rows.length, W - P - 120, 12, 120, 12, false, DIM, true);\n  const dx = 92, avail = W - dx - 52, gap = 2;\n  const dw = (avail - 27 * gap) / 28;\n  let y = 44;\n  for (const r of rows) {\n    txt(ctx, r.t, P, y - 1, 76, 12, false, Color.white(), false);\n    const col = new Color(r.c);\n    for (let i = 0; i < 28; i++) rr(ctx, dx + i * (dw + gap), y + 1, dw, 14, 2.5, r.days[i] === \"1\" ? col : GREY);\n    txt(ctx, count(r.days) + \"d\", W - P - 40, y - 1, 40, 12, false, DIM, true);\n    y += 38;\n  }\n  return ctx.getImage();\n}\n\nconst w = new ListWidget();\nw.backgroundColor = BG;\nw.setPadding(0, 0, 0, 0);\ntry {\n  const req = new Request(URL + \"?t=\" + Date.now());\n  req.timeoutInterval = 10;\n  const d = await req.loadJSON();\n  const rows = (d.hist && d.hist.rows) || [];\n  if (rows.length === 0) throw new Error(\"Open the Levels app once\");\n  const doneToday = rows.filter(function (r) { return r.days[27] === \"1\"; }).length;\n  const img = family === \"large\" ? drawLarge(rows, doneToday) : drawMedium(rows, doneToday);\n  const im = w.addImage(img);\n  im.resizable = true;\n  im.applyFillingContentMode();\n} catch (e) {\n  const t = w.addText(\"Levels: \" + String((e && e.message) || e));\n  t.textColor = Color.white();\n  t.font = Font.systemFont(12);\n  w.setPadding(14, 14, 14, 14);\n}\nif (config.runsInWidget) { Script.setWidget(w); } else if (family === \"large\") { await w.presentLarge(); } else { await w.presentMedium(); }\nScript.complete();\n";
+
+function histRows() {
+    const rows = [
+        { t: 'Religion', c: '#32d669', days: '' },
+        { t: 'Walk', c: '#0a84ff', days: '' },
+        { t: 'Culture', c: '#ff9f0a', days: '' }
+    ];
+    for (let i = 27; i >= 0; i--) {
+        const date = addDays(TODAY, -i);
+        const L = getLog(date) || {};
+        const sc = scoreDay(L, date);
+        const walkT = GYM_DAY[date.getDay()] ? 30 : 45;
+        rows[0].days += sc.religion >= 20 ? '1' : '0';
+        rows[1].days += (L.walk || 0) >= walkT ? '1' : '0';
+        rows[2].days += sc.culture >= 20 ? '1' : '0';
+    }
+    return rows;
+}
+
+function activityScriptText() {
+    return ACT_SCRIPT_SRC.replace('__URL__', sync.rawUrl);
 }
 
 function widgetScriptText() {
