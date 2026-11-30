@@ -507,6 +507,8 @@ function renderProg(S) {
             h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="bars">انسخ سكريبت الشرائط — سمّه Levels Bars</button>';
             h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="ring">انسخ سكريبت الحلقة — سمّه Levels Ring</button>';
             h += '<div class="caption">كل زرار بيعمل سكربت مختلف: الأول ويدجت شرائط (Today Progress + Level)، والتاني حلقة Level دائرية. اعمل سكربتين في Scriptable وسمّهم زي المكتوب. نفس السكربت بيغير شكله لوحده حسب المكان: الشاشة الرئيسية (صغير/وسط) أو شاشة القفل (دائري أو مستطيل).</div>';
+            h += '<button type="button" class="btn btn-primary" data-act="copyscript" data-id="rem">انسخ سكريبت التذكيرات — سمّه Levels Reminders</button>';
+            h += '<div class="caption">بينزّل مهام النهاردة (الصلوات والأذكار والحديث والورد والسنن و not today) في قائمة اسمها Levels في تطبيق التذكيرات، ولما تعلّم عليها وتشغّل السكريبت (أو الأوتوميشن) بتتعلّم هنا. السكريبت ده فيه التوكن بتاعك جواه، فمتشاركوش مع حد.</div>';
             h += '<div class="caption" id="copyStatus"></div>';
             h += '<div id="scriptBoxWrap"></div>';
         }
@@ -636,7 +638,7 @@ function handleAct(act, id, el) {
         save('lt-sync.v1', sync);
         rerender();
     } else if (act === 'copyscript') {
-        const txt = id === 'ring' ? ringScriptText() : widgetScriptText();
+        const txt = id === 'ring' ? ringScriptText() : id === 'rem' ? remScriptText() : widgetScriptText();
         const showFallback = () => {
             const wrap = document.getElementById('scriptBoxWrap');
             if (wrap) wrap.innerHTML = '<textarea class="input scriptbox" dir="ltr" readonly>' + esc(txt) + '</textarea><div class="caption">حدّد الكود كله وانسخه يدوي.</div>';
@@ -685,6 +687,8 @@ async function doSync() {
             into: S.lvl.into,
             weekNet: S.week.net,
             streak: S.streak,
+            dayId: dayId(TODAY),
+            tasks: taskList(),
             updatedAt: new Date().toISOString()
         };
         const content = JSON.stringify(payload);
@@ -724,6 +728,114 @@ async function doSync() {
         save('lt-sync.v1', sync);
         setSyncStatus('خطأ في المزامنة: ' + sync.lastError, true);
     }
+}
+
+
+// ---------- reminders two-way (via gist) ----------
+
+const REM_ITEMS = [['pr0', PRAYERS[0]], ['pr1', PRAYERS[1]], ['pr2', PRAYERS[2]], ['pr3', PRAYERS[3]], ['pr4', PRAYERS[4]],
+    ['as', 'أذكار الصباح'], ['am', 'أذكار المساء'], ['ha', 'حديث اليوم'], ['wi', 'الورد'], ['sr', 'السنن الرواتب'], ['nt', 'not today']];
+
+function isDone(L, id) {
+    if (id.startsWith('pr')) return !!(L.pr && L.pr[Number(id.slice(2))]);
+    return !!L[id];
+}
+function taskList() {
+    const L = getLog(TODAY) || {};
+    return REM_ITEMS.map(function (x) { return { id: x[0], t: x[1], done: isDone(L, x[0]) }; });
+}
+
+let pulling = false;
+async function pullReminders() {
+    if (!sync.token || !sync.gistId || pulling) return;
+    pulling = true;
+    try {
+        const res = await fetch('https://api.github.com/gists/' + sync.gistId, {
+            headers: { 'Authorization': 'Bearer ' + sync.token, 'Accept': 'application/vnd.github+json' },
+            cache: 'no-store'
+        });
+        if (!res.ok) return;
+        const g = await res.json();
+        const f = g.files && g.files['reminders.json'];
+        if (!f || !f.content) return;
+        const d = JSON.parse(f.content);
+        const last = load('lt-rem.v1', {}).at || '';
+        if (!d.updatedAt || d.updatedAt <= last || d.date !== dayId(TODAY) || !Array.isArray(d.done)) return;
+        save('lt-rem.v1', { at: d.updatedAt });
+        const L = getLog(TODAY) || {};
+        const patch = {};
+        let pr = (L.pr || [false, false, false, false, false]).slice();
+        let changed = false;
+        for (const id of d.done) {
+            if (!REM_ITEMS.some(function (x) { return x[0] === id; }) || isDone(L, id)) continue;
+            if (id.startsWith('pr')) pr[Number(id.slice(2))] = true; else patch[id] = true;
+            changed = true;
+        }
+        if (changed) {
+            patch.pr = pr;
+            setDay(TODAY, patch);
+            rerender();
+            queueSync();
+        }
+    } catch (e) { /* offline: try again later */ }
+    pulling = false;
+}
+
+function remScriptText() {
+    return '// Levels Reminders sync \u2014 Scriptable\n' +
+'const TOKEN = "' + sync.token + '";\n' +
+'const GIST = "' + sync.gistId + '";\n' +
+'const LIST = "Levels";\n' +
+'\n' +
+'async function api(method, body) {\n' +
+'  const r = new Request("https://api.github.com/gists/" + GIST);\n' +
+'  r.method = method;\n' +
+'  r.headers = { "Authorization": "Bearer " + TOKEN, "Accept": "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "levels-reminders" };\n' +
+'  if (body) r.body = JSON.stringify(body);\n' +
+'  return await r.loadJSON();\n' +
+'}\n' +
+'\n' +
+'const g = await api("GET");\n' +
+'const d = JSON.parse(g.files["levels.json"].content);\n' +
+'const today = d.dayId;\n' +
+'const tasks = d.tasks || [];\n' +
+'if (!today || tasks.length === 0) { throw new Error("Open the Levels app once, then run again."); }\n' +
+'\n' +
+'let cal = null;\n' +
+'try { cal = await Calendar.forRemindersByTitle(LIST); } catch (e) { cal = null; }\n' +
+'if (!cal) {\n' +
+'  try { cal = Calendar.createForReminders(LIST); if (cal && cal.then) cal = await cal; } catch (e) { cal = null; }\n' +
+'}\n' +
+'if (!cal) { cal = await Calendar.defaultForReminders(); }\n' +
+'\n' +
+'const all = await Reminder.all([cal]);\n' +
+'const mine = all.filter(function (r) { return (r.notes || "").indexOf("levels:") === 0; });\n' +
+'for (const r of mine) {\n' +
+'  if ((r.notes || "").indexOf("levels:" + today + ":") !== 0) { r.remove(); }\n' +
+'}\n' +
+'\n' +
+'const done = [];\n' +
+'for (const t of tasks) {\n' +
+'  const tag = "levels:" + today + ":" + t.id;\n' +
+'  let r = mine.find(function (x) { return x.notes === tag; });\n' +
+'  if (!r) {\n' +
+'    r = new Reminder();\n' +
+'    r.calendar = cal;\n' +
+'    r.title = t.t;\n' +
+'    r.notes = tag;\n' +
+'    r.dueDate = new Date();\n' +
+'    r.dueDateIncludesTime = false;\n' +
+'    r.isCompleted = !!t.done;\n' +
+'    r.save();\n' +
+'  } else if (t.done && !r.isCompleted) {\n' +
+'    r.isCompleted = true;\n' +
+'    r.save();\n' +
+'  }\n' +
+'  if (r.isCompleted || t.done) done.push(t.id);\n' +
+'}\n' +
+'\n' +
+'await api("PATCH", { files: { "reminders.json": { content: JSON.stringify({ date: today, done: done, updatedAt: new Date().toISOString() }) } } });\n' +
+'Script.complete();\n';
 }
 
 function widgetScriptText() {
@@ -991,6 +1103,8 @@ document.addEventListener('click', (ev) => {
 
 document.getElementById('todayDate').textContent = arDate(TODAY);
 rerender();
+pullReminders();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullReminders(); });
 
 if ('serviceWorker' in navigator) {
     // Auto-reload once when a new service worker takes over, so updates
