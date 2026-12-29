@@ -17,7 +17,14 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Two labels draw from different image pools. Whichever gets a machine first
+    # produces the IPA; the other keeps waiting or is cancelled. macOS capacity
+    # has been short since Nov 2026, so this doubles the chance of a build today.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +39,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Levels-ipa
+          name: Levels-ipa-${{ matrix.os }}
           path: ios/Levels.ipa
           if-no-files-found: error
           retention-days: 90
