@@ -36,9 +36,15 @@ final class Store: ObservableObject {
 
     /// Hand the widget what it needs through the shared container, then ask iOS
     /// to redraw it. No network, no token, no gist involved.
+    private var lastReload = Date.distantPast
+
     func publishSnapshot() {
         SharedSnapshot.write(SharedSnapshot.make(from: doc, today: today))
-        WidgetCenter.shared.reloadAllTimelines()
+        // iOS budgets widget reloads; a burst of stepper taps should not spend them.
+        if Date().timeIntervalSince(lastReload) > 12 {
+            lastReload = Date()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     func update(_ mutate: (inout DayLog) -> Void) {
