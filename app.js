@@ -51,16 +51,16 @@ const PTS = {
 const DEFAULT_PROFILE = { start: '', calT: 2550, proT: 60, enT: 30, deT: 30, pjT: 60, w0: 74, h: 178 };
 
 const STATUS = [
-    { min: 0.8, label: 'ماشي تمام', color: '#4f8f81' },
-    { min: 0.5, label: 'كويس، بس محتاج دفعة', color: '#c77f1f' },
-    { min: -1, label: 'متأخر عن الهدف', color: '#ed313e' },
+    { min: 0.8, label: 'ماشي تمام', color: '#3ce97d' },
+    { min: 0.5, label: 'كويس، بس محتاج دفعة', color: '#f0c052' },
+    { min: -1, label: 'متأخر عن الهدف', color: '#ff6b7a' },
 ];
 function statusOf(net, target) {
     const r = net / target;
     for (const s of STATUS) if (r >= s.min) return s;
     return STATUS[STATUS.length - 1];
 }
-const TEAL = '#4f8f81';
+const TEAL = '#3ce97d';
 
 // ---------- storage ----------
 
@@ -258,8 +258,13 @@ function renderToday(S) {
 
     let h = '';
     h += '<div class="group"><div class="glabel">نقاطك</div><h2>النهاردة والأسبوع</h2>';
-    h += '<div class="score"><div class="score-num" style="color:' + st.color + '"><bdi>' + S.todayScore.earned + '</bdi><small> / 100</small></div>' +
-        '<div class="score-status">' + st.label + '</div></div>';
+    const pctToday = Math.max(0, Math.min(100, S.todayScore.earned));
+    h += '<div class="score-row">' +
+        '<div class="ring" style="--p:' + pctToday + ';--c:' + st.color + '"><div class="ring-in">' +
+        '<div class="score-num"><bdi>' + S.todayScore.earned + '</bdi><small> / 100</small></div>' +
+        '<div class="ring-k">النهاردة</div></div></div>' +
+        '<div class="score-meta"><div class="score-status">' + st.label + '</div>' +
+        '<div class="score-sub">الهدف 100 نقطة في اليوم</div></div></div>';
     h += lvlHtml('الأسبوع (بعد الخصومات)', S.week.net + ' من 700', Math.max(0, S.week.net) / 700, wst.color);
     h += '<div class="caption">خصومات الأسبوع حتى الآن: <bdi>' + S.week.pen + '</bdi> نقطة. الخصم بيتحسب بعد ما اليوم يخلص، فلسّه قدامك فرصة تكمّل مهام النهاردة.</div>';
     if (S.streak > 0) h += '<div class="caption">سلسلة الأيام فوق 80 نقطة: <bdi>' + S.streak + '</bdi> ' + (S.streak === 1 ? 'يوم' : 'أيام') + '.</div>';
@@ -425,14 +430,13 @@ function applySession(day, exLog, deload) {
 // ---------- progress tab ----------
 
 function bars7Svg(days) {
-    // horizontal rows: day label + bar + value
-    let h = '<div class="chart">';
+    // seven day tiles, tinted by how much of the 100 was earned
+    let h = '<div class="wk7">';
     for (const d of days) {
         const pct = Math.max(0, Math.min(100, d.value));
-        h += '<div style="display:flex;align-items:center;gap:10px;margin:6px 0">' +
-            '<span style="min-width:52px;color:var(--ink2);font-size:12px">' + d.label + '</span>' +
-            '<div class="bar" style="flex:1"><i style="width:' + pct + '%;background:rgba(115,168,154,.45)"></i></div>' +
-            '<b style="min-width:24px;text-align:end">' + d.value + '</b></div>';
+        const tint = (pct / 100).toFixed(2);
+        h += '<div class="wk" style="--i:' + tint + '"' + (pct >= 80 ? ' data-hot="1"' : '') + '>' +
+            '<span class="wk-d">' + d.label + '</span><b>' + d.value + '</b></div>';
     }
     return h + '</div>';
 }
@@ -459,7 +463,12 @@ function renderProg(S) {
     let h = '';
 
     h += '<div class="group"><h2>مستواك</h2>';
-    h += '<div class="score"><div class="score-num" style="color:' + TEAL + '"><bdi>' + lvl.display + '</bdi></div><div class="score-status">المستوى الحالي</div></div>';
+    h += '<div class="score-row">' +
+        '<div class="ring" style="--p:' + (lvl.pct * 100).toFixed(1) + ';--c:' + TEAL + '"><div class="ring-in">' +
+        '<div class="score-num"><bdi>' + lvl.display + '</bdi></div>' +
+        '<div class="ring-k">المستوى</div></div></div>' +
+        '<div class="score-meta"><div class="score-status">المستوى الحالي</div>' +
+        '<div class="score-sub"><bdi>' + lvl.into + '</bdi> من <bdi>10000</bdi> نقطة للمستوى <bdi>' + (lvl.whole + 1) + '</bdi></div></div></div>';
     h += lvlHtml('نحو المستوى ' + (lvl.whole + 1), lvl.into + ' من 10000 نقطة', lvl.pct, TEAL);
     h += '<div class="caption">مجموع نقاطك من أول يوم بعد الخصومات: <bdi>' + lvl.total + '</bdi> نقطة. كل يوم كامل (100 نقطة) يزوّد مستواك <bdi>0.01</bdi>، والخصومات تنزّله. 100 يوم كامل = مستوى واحد.</div>';
     h += '</div>';
