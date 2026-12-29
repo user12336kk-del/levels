@@ -99,8 +99,8 @@ struct LevelsWidgetView: View {
     private var level: String { entry.data?.level ?? "—" }
     private var progress: Double { Double(max(0, min(100, today))) / 100.0 }
     private var tint: Color {
-        if today >= 80 { return Theme.acc }
-        if today >= 50 { return Theme.warn }
+        if today >= 80 { return Theme.accent }
+        if today >= 50 { return Theme.accent }
         return Theme.bad
     }
     private var inlineText: String {
@@ -132,7 +132,7 @@ struct LevelsWidgetView: View {
                     .foregroundColor(Theme.ink3)
                 Text(level)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(Theme.acc2)
+                    .foregroundColor(Theme.accent)
             }
             if entry.data == nil {
                 Text(entry.note ?? "")

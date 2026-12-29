@@ -8,8 +8,16 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "linux ok"; uname -a
-  macos:
+      - run: echo "linux ok"
+  macos15:
     runs-on: macos-15
     steps:
-      - run: echo "macos ok"; xcodebuild -version
+      - run: echo "macos15 ok"; xcodebuild -version
+  macos14:
+    runs-on: macos-14
+    steps:
+      - run: echo "macos14 ok"; xcodebuild -version
+  macoslatest:
+    runs-on: macos-latest
+    steps:
+      - run: echo "macos-latest ok"; xcodebuild -version

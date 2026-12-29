@@ -10,37 +10,55 @@ extension Color {
     }
 }
 
-// Single source of truth for the look. Swapping the palette means editing this
-// file only: no view carries a literal colour.
+/// The whole look lives here. Nothing in a view carries a literal colour, radius
+/// or gradient, so swapping the design means editing this file alone.
 enum Theme {
-    static let bg = Color(hex: 0x040907)
-    static let bg2 = Color(hex: 0x060f0b)
-    static let card = Color.white.opacity(0.023)
-    static let raise = Color.white.opacity(0.045)
-    static let line = Color(hex: 0x7ef5b0).opacity(0.11)
-    static let lineSoft = Color.white.opacity(0.055)
-    static let ink = Color(hex: 0xe8f3ec)
-    static let ink2 = Color(hex: 0x9dafa5)
-    static let ink3 = Color(hex: 0x6d8078)
-    static let acc = Color(hex: 0x3ce97d)
-    static let acc2 = Color(hex: 0x8dffb9)
-    static let accSoft = Color(hex: 0x3ce97d).opacity(0.13)
-    static let accLine = Color(hex: 0x3ce97d).opacity(0.35)
-    static let warn = Color(hex: 0xf0c052)
-    static let bad = Color(hex: 0xff6b7a)
-    static let accInk = Color(hex: 0x04170c)
-    static let dotReligion = Color(hex: 0x32d669)
-    static let dotWalk = Color(hex: 0x0a84ff)
-    static let dotCulture = Color(hex: 0xff9f0a)
 
-    static var background: some View {
-        ZStack {
-            bg
-            RadialGradient(colors: [Color(hex: 0x3ce97d).opacity(0.11), .clear],
-                           center: UnitPoint(x: 0.5, y: -0.15), startRadius: 8, endRadius: 420)
-            LinearGradient(colors: [Color(hex: 0x050b08), bg, Color(hex: 0x030706)],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .ignoresSafeArea()
+    // surfaces
+    static let bg = Color(hex: 0x000000)
+    static let row = Color(hex: 0x141416)
+    static let bar = Color(hex: 0x17171A)
+    static let sheet = Color(hex: 0x0C0C0E)
+
+    // ink
+    static let ink = Color.white
+    static let ink2 = Color.white.opacity(0.62)
+    static let ink3 = Color.white.opacity(0.38)
+    static let onLight = Color(hex: 0x111111)
+
+    // translucent chrome
+    static let pill = Color.white.opacity(0.10)
+    static let pillStrong = Color.white.opacity(0.16)
+    static let stroke = Color.white.opacity(0.10)
+    static let hairline = Color.white.opacity(0.06)
+
+    // signals
+    static let accent = Color(hex: 0xF59E42)
+    static let good = Color(hex: 0x4ADE80)
+    static let bad = Color(hex: 0xFF6B7A)
+
+    // gradients
+    static let hero = [Color(hex: 0xB93A08), Color(hex: 0xE2660F), Color(hex: 0xF6A93B)]
+    static let gymCard = [Color(hex: 0x6E1B0B), Color(hex: 0xB93A08), Color(hex: 0xE98A2E)]
+    static let cultureCard = [Color(hex: 0x3F1069), Color(hex: 0x8B1D6B), Color(hex: 0xD1439B)]
+    static let nextCard = [Color(hex: 0x4B1580), Color(hex: 0x8A2BB0), Color(hex: 0xC74FC9)]
+
+    // per-area icon tints
+    static let faith = [Color(hex: 0x7C4A12), Color(hex: 0xE0A03A)]
+    static let sport = [Color(hex: 0x8C2F0B), Color(hex: 0xE97A2B)]
+    static let health = [Color(hex: 0x0E5C4A), Color(hex: 0x2BB08A)]
+    static let culture = [Color(hex: 0x4B1580), Color(hex: 0x9B4BD6)]
+    static let career = [Color(hex: 0x123C6B), Color(hex: 0x3B8BD6)]
+
+    // geometry
+    static let rHero: CGFloat = 26
+    static let rCard: CGFloat = 22
+    static let rRow: CGFloat = 16
+    static let rIcon: CGFloat = 12
+
+    static func grad(_ colors: [Color]) -> LinearGradient {
+        LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
+
+    static var background: some View { bg.ignoresSafeArea() }
 }

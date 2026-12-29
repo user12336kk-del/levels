@@ -7,8 +7,7 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Theme.rCard, style: .continuous).fill(Theme.row))
     }
 }
 
@@ -23,7 +22,7 @@ struct SectionHead: View {
 
 struct Ring: View {
     var progress: Double
-    var color: Color = Theme.acc
+    var color: Color = Theme.accent
     var lineWidth: CGFloat = 9
     var body: some View {
         ZStack {
@@ -38,7 +37,7 @@ struct Ring: View {
 
 struct Bar: View {
     var progress: Double
-    var color: Color = Theme.acc
+    var color: Color = Theme.accent
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
@@ -59,15 +58,13 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 11.5, weight: on ? .semibold : .regular))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity)
-                .background(Capsule().fill(on ? Theme.accSoft : Color.white.opacity(0.03)))
-                .overlay(Capsule().stroke(on ? Theme.accLine : Color.white.opacity(0.06), lineWidth: 1))
-                .foregroundColor(on ? Theme.acc2 : Theme.ink2)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(on ? Color.white : Theme.pill))
+                .foregroundColor(on ? Theme.onLight : Theme.ink2)
         }
         .buttonStyle(.plain)
     }
@@ -84,7 +81,7 @@ struct NumStepper: View {
                 Text("−")
                     .font(.system(size: 17, weight: .semibold))
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(Color.white.opacity(0.05)))
+                    .background(Circle().fill(Color.white.opacity(0.07)))
                     .foregroundColor(Theme.ink2)
             }
             .buttonStyle(.plain)
@@ -98,8 +95,8 @@ struct NumStepper: View {
                 Text("+")
                     .font(.system(size: 17, weight: .semibold))
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(Theme.accSoft))
-                    .foregroundColor(Theme.acc2)
+                    .background(Circle().fill(Color.white.opacity(0.14)))
+                    .foregroundColor(.white)
             }
             .buttonStyle(.plain)
         }
@@ -107,35 +104,6 @@ struct NumStepper: View {
     private var display: String {
         let n = decimals > 0 ? String(format: "%.\(decimals)f", value) : String(Int(value))
         return unit.isEmpty ? n : "\(n) \(unit)"
-    }
-}
-
-struct TaskBlock<Content: View>: View {
-    let name: String
-    let points: String
-    let penalty: String
-    let content: Content
-    init(_ name: String, points: String = "", penalty: String = "", @ViewBuilder content: () -> Content) {
-        self.name = name
-        self.points = points
-        self.penalty = penalty
-        self.content = content()
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(name)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(Theme.ink)
-                Spacer(minLength: 6)
-                if !points.isEmpty {
-                    Text("+\(points) · الخصم \(penalty)")
-                        .font(.system(size: 11))
-                        .foregroundColor(Theme.ink3)
-                }
-            }
-            content
-        }
     }
 }
 
@@ -147,14 +115,14 @@ struct Callout: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(warn ? Theme.warn : Theme.acc2)
+                .foregroundColor(warn ? Theme.accent : .white)
             Text(text)
                 .font(.system(size: 12))
                 .foregroundColor(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(warn ? Theme.warn.opacity(0.09) : Theme.accSoft))
+        .background(RoundedRectangle(cornerRadius: Theme.rRow).fill(Theme.row))
     }
 }
