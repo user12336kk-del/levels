@@ -42,3 +42,13 @@ identifier under `ALTAppGroups` in the Info.plist. So:
 
 Free Apple ID limits: 3 sideloaded apps, 10 App IDs per week. This app uses two App IDs (app +
 widget), so leave room for it.
+
+## Known gaps in this first build
+
+- **Reminders two-way sync is not ported yet.** The web app pulled `reminders.json` from the gist so
+  that ticking items in the iOS Reminders list counted towards the day. The native app owns the data
+  on the device and does not read that file, so those Shortcuts automations will tick Reminders
+  without the app noticing. Either port the pull or retire the Reminders scripts.
+- The widget shows today, level, week, streak and the 28-day rows. It does not offer deep links or
+  interactive buttons yet.
+- The app is Arabic and right-to-left only, matching the web app.
