@@ -1,0 +1,60 @@
+name: Levels
+options:
+  bundleIdPrefix: com.user12336kk
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+    GENERATE_INFOPLIST_FILE: "NO"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+targets:
+  Levels:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: Levels
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.user12336kk.levels
+        PRODUCT_NAME: Levels
+        INFOPLIST_FILE: Levels/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+    dependencies:
+      - target: LevelsWidgetExtension
+        embed: true
+        codeSign: false
+  LevelsWidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: LevelsWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.user12336kk.levels.widget
+        PRODUCT_NAME: LevelsWidgetExtension
+        INFOPLIST_FILE: LevelsWidget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        SKIP_INSTALL: "YES"
+schemes:
+  Levels:
+    build:
+      targets:
+        Levels: all
+    run:
+      config: Debug
+    archive:
+      config: Release

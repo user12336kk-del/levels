@@ -1,0 +1,5 @@
+ios/build/
+ios/out/
+ios/Levels.ipa
+ios/Levels.xcodeproj/
+.DS_Store

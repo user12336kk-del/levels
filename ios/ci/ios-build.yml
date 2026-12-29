@@ -1,0 +1,38 @@
+name: ios-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build unsigned IPA
+        env:
+          LEVELS_GIST_URL: ${{ vars.LEVELS_GIST_URL }}
+        run: bash ios/ci/build.sh
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Levels-ipa
+          path: ios/Levels.ipa
+          if-no-files-found: error
+          retention-days: 90
