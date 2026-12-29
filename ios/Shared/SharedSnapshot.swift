@@ -14,15 +14,49 @@ struct WidgetSnapshot: Codable {
 /// a group unique to the user's team and publishes the real identifiers under
 /// `ALTAppGroups`, so resolve that first and fall back to the build-time id.
 enum SharedStore {
-    static var groupId: String {
+    /// The group we ask for at build time.
+    static let configured = "group.com.user12336kk.levels"
+
+    /// Every group the binary was actually signed for. Sideloaders rename the
+    /// group per signing team (SideStore uses `group.<bundle>.<team id>`), so the
+    /// name in the entitlement is not the name at runtime. The provisioning
+    /// profile is the only place the real names appear.
+    static var provisionedGroups: [String] {
+        var out: [String] = []
+        for bundle in [Bundle.main, containingAppBundle].compactMap({ $0 }) {
+            guard let url = bundle.url(forResource: "embedded", withExtension: "mobileprovision"),
+                  let data = try? Data(contentsOf: url),
+                  let start = data.range(of: Data("<?xml".utf8)),
+                  let end = data.range(of: Data("</plist>".utf8), options: [], in: start.lowerBound..<data.count)
+            else { continue }
+            let slice = data[start.lowerBound..<end.upperBound]
+            guard let plist = try? PropertyListSerialization.propertyList(from: Data(slice), options: [], format: nil) as? [String: Any],
+                  let entitlements = plist["Entitlements"] as? [String: Any],
+                  let groups = entitlements["com.apple.security.application-groups"] as? [String]
+            else { continue }
+            out.append(contentsOf: groups)
+        }
+        return out
+    }
+
+    static func hasContainer(_ id: String) -> Bool {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) != nil
+    }
+
+    /// Resolved once per launch.
+    static let groupId: String = {
         for bundle in [Bundle.main, containingAppBundle].compactMap({ $0 }) {
             if let ids = bundle.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
                let first = ids.first, !first.isEmpty {
                 return first
             }
         }
-        return "group.com.user12336kk.levels"
-    }
+        let provisioned = provisionedGroups
+        for id in provisioned where id.hasPrefix(configured) && hasContainer(id) { return id }
+        if hasContainer(configured) { return configured }
+        for id in provisioned where hasContainer(id) { return id }
+        return configured
+    }()
 
     static var containingAppBundle: Bundle? {
         let url = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()

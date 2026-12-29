@@ -24,7 +24,10 @@ identifier under `ALTAppGroups` in the Info.plist. So:
 
 - the build ad-hoc signs both the app and the appex with `ci/appgroup.entitlements`, which is what
   tells the sideloader a group is needed (a fully unsigned build carries no entitlement request);
-- `SharedStore.groupId` reads `ALTAppGroups` first and only then falls back to the build-time id;
+- `SharedStore.groupId` resolves the real id in this order: `ALTAppGroups` from the Info.plist (AltStore's
+  mechanism), then the `com.apple.security.application-groups` entries inside `embedded.mobileprovision`
+  that actually have a container (SideStore renames the group per signing team and does not rewrite the
+  Info.plist), then the build-time id;
 - if the container is missing (`containerURL(forSecurityApplicationGroupIdentifier:)` returns nil),
   the app still works normally and the widget shows a one-line setup message. The gist path in
   `WidgetSource` stays as a fallback but is no longer required.
