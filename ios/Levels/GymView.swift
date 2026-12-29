@@ -58,7 +58,7 @@ struct GymView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                             .background(RoundedRectangle(cornerRadius: 12).fill(doneCount > 0 ? Theme.acc : Color.white.opacity(0.06)))
-                            .foregroundColor(doneCount > 0 ? Color(hex: 0x04170c) : Theme.ink3)
+                            .foregroundColor(doneCount > 0 ? Theme.accInk : Theme.ink3)
                     }
                     .buttonStyle(.plain)
                     .disabled(doneCount == 0)

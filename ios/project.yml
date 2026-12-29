@@ -20,6 +20,8 @@ targets:
     sources:
       - path: Shared
       - path: Levels
+        excludes:
+          - Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.user12336kk.levels
@@ -39,6 +41,8 @@ targets:
     sources:
       - path: Shared
       - path: LevelsWidget
+        excludes:
+          - Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.user12336kk.levels.widget

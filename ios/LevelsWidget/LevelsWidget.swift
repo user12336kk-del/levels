@@ -2,19 +2,6 @@ import Foundation
 import WidgetKit
 import SwiftUI
 
-// MARK: - colours (kept local: the extension has no access to the app's Theme file)
-
-private enum W {
-    static let bg = Color(red: 4 / 255, green: 9 / 255, blue: 7 / 255)
-    static let ink = Color(red: 232 / 255, green: 243 / 255, blue: 236 / 255)
-    static let ink2 = Color(red: 157 / 255, green: 175 / 255, blue: 165 / 255)
-    static let ink3 = Color(red: 109 / 255, green: 128 / 255, blue: 120 / 255)
-    static let acc = Color(red: 60 / 255, green: 233 / 255, blue: 125 / 255)
-    static let acc2 = Color(red: 141 / 255, green: 255 / 255, blue: 185 / 255)
-    static let warn = Color(red: 240 / 255, green: 192 / 255, blue: 82 / 255)
-    static let bad = Color(red: 255 / 255, green: 107 / 255, blue: 122 / 255)
-}
-
 // MARK: - payload read from the gist
 
 struct WidgetData: Decodable {
@@ -112,9 +99,9 @@ struct LevelsWidgetView: View {
     private var level: String { entry.data?.level ?? "—" }
     private var progress: Double { Double(max(0, min(100, today))) / 100.0 }
     private var tint: Color {
-        if today >= 80 { return W.acc }
-        if today >= 50 { return W.warn }
-        return W.bad
+        if today >= 80 { return Theme.acc }
+        if today >= 50 { return Theme.warn }
+        return Theme.bad
     }
     private var inlineText: String {
         if entry.data == nil { return entry.note ?? "Levels" }
@@ -132,25 +119,25 @@ struct LevelsWidgetView: View {
                 VStack(spacing: -2) {
                     Text("\(today)")
                         .font(.system(size: 24, weight: .bold, design: .rounded))
-                        .foregroundColor(W.ink)
+                        .foregroundColor(Theme.ink)
                     Text("/ 100")
                         .font(.system(size: 9))
-                        .foregroundColor(W.ink3)
+                        .foregroundColor(Theme.ink3)
                 }
             }
             .frame(width: 74, height: 74)
             HStack(spacing: 4) {
                 Text("المستوى")
                     .font(.system(size: 10))
-                    .foregroundColor(W.ink3)
+                    .foregroundColor(Theme.ink3)
                 Text(level)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(W.acc2)
+                    .foregroundColor(Theme.acc2)
             }
             if entry.data == nil {
                 Text(entry.note ?? "")
                     .font(.system(size: 9))
-                    .foregroundColor(W.ink3)
+                    .foregroundColor(Theme.ink3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -169,10 +156,10 @@ struct LevelsWidgetView: View {
                 VStack(spacing: -2) {
                     Text("\(today)")
                         .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundColor(W.ink)
+                        .foregroundColor(Theme.ink)
                     Text("/ 100")
                         .font(.system(size: 8))
-                        .foregroundColor(W.ink3)
+                        .foregroundColor(Theme.ink3)
                 }
             }
             .frame(width: 68, height: 68)
@@ -180,10 +167,10 @@ struct LevelsWidgetView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Levels")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(W.ink)
+                    .foregroundColor(Theme.ink)
                 Text("المستوى \(level) · الأسبوع \(Int((entry.data?.weekNet ?? 0).rounded()))")
                     .font(.system(size: 10))
-                    .foregroundColor(W.ink2)
+                    .foregroundColor(Theme.ink2)
                 if let rows = entry.data?.hist?.rows {
                     VStack(spacing: 3) {
                         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -193,7 +180,7 @@ struct LevelsWidgetView: View {
                 } else if entry.data == nil {
                     Text(entry.note ?? "")
                         .font(.system(size: 9))
-                        .foregroundColor(W.ink3)
+                        .foregroundColor(Theme.ink3)
                         .lineLimit(2)
                 }
                 Spacer(minLength: 0)
@@ -209,7 +196,7 @@ struct LevelsWidgetView: View {
         return HStack(spacing: 2) {
             Text(row.t ?? "")
                 .font(.system(size: 8))
-                .foregroundColor(W.ink3)
+                .foregroundColor(Theme.ink3)
                 .frame(width: 42, alignment: .leading)
             ForEach(0..<min(28, days.count), id: \.self) { i in
                 RoundedRectangle(cornerRadius: 1.5)
@@ -250,9 +237,9 @@ private extension View {
     @ViewBuilder
     func widgetBackground() -> some View {
         if #available(iOS 17.0, *) {
-            self.containerBackground(for: .widget) { W.bg }
+            self.containerBackground(for: .widget) { Theme.bg }
         } else {
-            self.background(W.bg)
+            self.background(Theme.bg)
         }
     }
 }

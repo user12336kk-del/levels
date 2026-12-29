@@ -10,6 +10,8 @@ extension Color {
     }
 }
 
+// Single source of truth for the look. Swapping the palette means editing this
+// file only: no view carries a literal colour.
 enum Theme {
     static let bg = Color(hex: 0x040907)
     static let bg2 = Color(hex: 0x060f0b)
@@ -26,6 +28,10 @@ enum Theme {
     static let accLine = Color(hex: 0x3ce97d).opacity(0.35)
     static let warn = Color(hex: 0xf0c052)
     static let bad = Color(hex: 0xff6b7a)
+    static let accInk = Color(hex: 0x04170c)
+    static let dotReligion = Color(hex: 0x32d669)
+    static let dotWalk = Color(hex: 0x0a84ff)
+    static let dotCulture = Color(hex: 0xff9f0a)
 
     static var background: some View {
         ZStack {
