@@ -86,15 +86,20 @@ struct SettingsView: View {
     private var widgetCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("الويدجت").font(.system(size: 13, weight: .semibold)).foregroundColor(Theme.ink3)
-            if let u = WidgetSource.url() {
-                Text("بيقرا من: \(u.absoluteString)")
-                    .font(.system(size: 11)).foregroundColor(Theme.ink3).lineLimit(3)
-            } else {
-                Text("الويدجت لسه مش عارف يقرا منين. محتاج رابط المزامنة يتحط وقت البناء.")
-                    .font(.system(size: 11)).foregroundColor(Theme.accent)
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(SharedStore.container != nil ? Theme.good : Theme.accent)
+                    .frame(width: 7, height: 7)
+                Text(SharedStore.container != nil ? "الويدجت متوصل بالتطبيق" : "المشاركة مش متاحة")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(SharedStore.container != nil ? Theme.good : Theme.accent)
             }
-            Text("الويدجت بياخد أرقامه من المزامنة مش من التطبيق مباشرة.")
+            Text(SharedStore.container != nil
+                 ? "الأرقام بتتنقل من التطبيق للويدجت على الجهاز نفسه، من غير نت ولا توكن."
+                 : "التوقيع الحالي مش بيدّي مساحة مشتركة، فالويدجت مش هيشوف أرقامك. جرّب تعيد التثبيت من SideStore وتخلي إضافة الويدجت.")
                 .font(.system(size: 11)).foregroundColor(Theme.ink3)
+            Text("المجموعة: \(SharedStore.groupId)")
+                .font(.system(size: 9)).foregroundColor(Theme.ink3).lineLimit(1)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

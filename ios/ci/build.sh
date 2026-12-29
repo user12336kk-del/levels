@@ -45,7 +45,21 @@ else
   echo "== no gist url baked (widget will ask to open the app) =="
 fi
 
+echo "== ad-hoc sign with the app group request =="
+ENT="$ROOT/ios/ci/appgroup.entitlements"
+if [ -f "$ENT" ]; then
+  codesign -f -s - --entitlements "$ENT" "$APP/PlugIns/LevelsWidgetExtension.appex"
+  codesign -f -s - --entitlements "$ENT" "$APP"
+  echo "-- app entitlements --"
+  codesign -d --entitlements :- "$APP" 2>/dev/null | head -20
+  echo "-- widget entitlements --"
+  codesign -d --entitlements :- "$APP/PlugIns/LevelsWidgetExtension.appex" 2>/dev/null | head -20
+else
+  echo "no entitlements file, leaving the build unsigned"
+fi
+
 echo "== package ipa =="
+
 rm -rf out Levels.ipa
 mkdir -p out/Payload
 cp -R "$APP" out/Payload/Levels.app

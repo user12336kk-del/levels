@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import WidgetKit
 
 final class Store: ObservableObject {
     @Published var doc: Doc
@@ -18,6 +19,7 @@ final class Store: ObservableObject {
         } else {
             doc = Doc()
         }
+        publishSnapshot()
     }
 
     var today: Date { Dates.startOfDay(Date()) }
@@ -29,10 +31,14 @@ final class Store: ObservableObject {
         if let data = try? JSONEncoder().encode(doc) {
             try? data.write(to: fileURL, options: .atomic)
         }
-        let raw = doc.sync.rawUrl
-        if !raw.isEmpty {
-            SharedStore.defaults?.set(raw, forKey: "levels.gistURL")
-        }
+        publishSnapshot()
+    }
+
+    /// Hand the widget what it needs through the shared container, then ask iOS
+    /// to redraw it. No network, no token, no gist involved.
+    func publishSnapshot() {
+        SharedSnapshot.write(SharedSnapshot.make(from: doc, today: today))
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func update(_ mutate: (inout DayLog) -> Void) {

@@ -11,17 +11,23 @@ using a free Apple ID. No Mac, no Apple Developer account.
 - `ci/build.sh` — builds with signing disabled and packages `Levels.ipa`.
 - `ci/ios-build.yml` — the workflow to copy to `.github/workflows/ios-build.yml`.
 
-## Why the widget reads the gist and not the app
+## How the widget gets its numbers
 
-A free Apple ID does not get a usable App Group, so an app and its widget cannot share a container.
-The widget fetches `levels.json` from the same gist the Scriptable widgets already read. The app
-writes that gist on every change (about 1.5s after the last edit).
+Through a WidgetKit App Group, not the network. The app writes a small snapshot (today, level,
+week, streak, 28-day rows) into the group container on every change and calls
+`WidgetCenter.reloadAllTimelines()`; the widget reads it from the same container. No gist, no token,
+no URL, and it works offline.
 
-The widget finds the URL in one of two places:
+The tricky part on a free Apple ID is that the group id is not the one written at build time. The
+sideloader re-signs the app for the user's own team, provisions its own group and publishes the real
+identifier under `ALTAppGroups` in the Info.plist. So:
 
-1. a shared App Group (`levels.gistURL`), if the sideloader happened to provision one;
-2. `LevelsGistURL` in the widget's Info.plist, baked at build time from `ios/GistURL.txt` or the
-   `LEVELS_GIST_URL` repository variable.
+- the build ad-hoc signs both the app and the appex with `ci/appgroup.entitlements`, which is what
+  tells the sideloader a group is needed (a fully unsigned build carries no entitlement request);
+- `SharedStore.groupId` reads `ALTAppGroups` first and only then falls back to the build-time id;
+- if the container is missing (`containerURL(forSecurityApplicationGroupIdentifier:)` returns nil),
+  the app still works normally and the widget shows a one-line setup message. The gist path in
+  `WidgetSource` stays as a fallback but is no longer required.
 
 ## Install (one time, needs a computer)
 

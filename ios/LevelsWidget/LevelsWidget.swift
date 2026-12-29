@@ -20,6 +20,16 @@ struct WidgetData: Decodable {
     var hist: Hist?
 
     var todayInt: Int { Int((today ?? 0).rounded()) }
+
+    init(snapshot: WidgetSnapshot) {
+        today = Double(snapshot.today)
+        level = snapshot.level
+        weekNet = Double(snapshot.weekNet)
+        streak = Double(snapshot.streak)
+        updatedAt = snapshot.updated
+        hist = Hist(rows: snapshot.hist.map { Row(t: $0.t, c: $0.c, days: $0.days) })
+        dayId = nil
+    }
 }
 
 struct LevelsEntry: TimelineEntry {
@@ -51,8 +61,12 @@ struct LevelsProvider: TimelineProvider {
     }
 
     private func load(_ completion: @escaping (LevelsEntry) -> Void) {
+        if let snap = SharedSnapshot.read() {
+            completion(LevelsEntry(date: Date(), data: WidgetData(snapshot: snap), note: nil))
+            return
+        }
         guard let url = WidgetSource.url() else {
-            completion(LevelsEntry(date: Date(), data: nil, note: "افتح Levels واعمل مزامنة"))
+            completion(LevelsEntry(date: Date(), data: nil, note: "افتح Levels مرة"))
             return
         }
         var req = URLRequest(url: url)
